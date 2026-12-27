@@ -1,56 +1,61 @@
-# Portfolio 3D — HmobProds
+# Portfolio 3D de HmobProds
 
-Hola, soy Hugo. Diseño e imprimo objetos en 3D desde Montevideo, y en este repositorio armo la web que los reúne.
+Hola, soy Hugo. Estudio Ingeniería en Computación en la Udelar y desde 2024 tengo HmobProds, un emprendimiento de diseño e impresión 3D en Montevideo. Modelo en Fusion 360 y Blender, e imprimo en FDM.
 
-La idea es simple: una página donde se vean las piezas que modelé e imprimí, con fotos reales y los datos de cada una. Algunas son encargos a medida, otras son productos que vendo.
+En esta web junto las piezas que fui haciendo: <https://martinolazabal.github.io>
 
-También es mi proyecto para aprender desarrollo web. Por eso está hecha con HTML, CSS y JavaScript puros, sin frameworks, y todo el código está comentado.
+Hay de todo un poco. El porta credenciales es lo que más vendí, ya van más de 200. También hay modelos que diseñé para que un dentista les explique la ortodoncia a sus pacientes, y un banderín de Uruguay con una malla que sale de la impresora ya entrelazada, sin armar nada (esa malla fue lo más difícil del diseño).
 
-## Estado
+La página también me sirve para aprender desarrollo web. Por eso usa HTML, CSS y JavaScript sin frameworks, y el código está lleno de comentarios: quiero poder volver a cualquier parte y entender qué hace. En [`docs/como-funciona.md`](docs/como-funciona.md) está explicado con más detalle.
 
-**Fase 1: sitio estático.** Galería con filtros, vista de detalle de cada pieza con fotos y video, y links directos a cada pieza.
+## En qué anda
 
-Lo que viene, de a poco:
+Por ahora es un sitio estático: una galería con filtros y una ficha por pieza, con fotos, algún video y su propio link.
 
-- [ ] Completar las fichas técnicas (material, tiempo de impresión, medidas)
-- [ ] Visor 3D interactivo con Three.js para girar los modelos
+Lo que quiero sumarle, sin apuro:
+
+- [ ] Completar las fichas (material, tiempo de impresión, medidas)
+- [ ] Un visor con Three.js para girar los modelos
 - [ ] Modo oscuro
-- [ ] Una API propia con FastAPI que sirva el catálogo en lugar del JSON
-- [ ] Base de datos (SQLite y después PostgreSQL)
-- [ ] Panel para subir piezas sin tocar el código
-- [ ] Cotizador: subís un STL y calcula volumen, peso y costo aproximado
+- [ ] Una API con FastAPI que reemplace al JSON
+- [ ] Base de datos, primero SQLite y después PostgreSQL
+- [ ] Un panel para subir piezas sin tocar el código
+- [ ] Un cotizador: subís un STL y te da volumen, peso y costo aproximado
 
-## Cómo verla en tu compu
+## Para correrla en tu compu
 
-El navegador no deja que una página abierta con doble clic lea otros archivos (`fetch` bloqueado por seguridad), así que hace falta un servidor local. Python ya trae uno:
+Si abrís `index.html` con doble clic no va a cargar las piezas, porque el navegador bloquea el `fetch` a archivos locales. Hay que levantar un servidor, y con el que trae Python alcanza:
 
 ```bash
-cd MartinOlazabal.github.io    # la carpeta del repo
+git clone https://github.com/MartinOlazabal/martinolazabal.github.io.git
+cd martinolazabal.github.io
 python -m http.server 8000
 ```
 
-Y después abrís <http://localhost:8000> en el navegador. Para cortarlo: `Ctrl + C` en la terminal.
+Después entrás a <http://localhost:8000>. Se corta con `Ctrl + C`.
 
-Otra opción, si usás VS Code, es la extensión **Live Server**: clic derecho sobre `index.html` y elegís *Open with Live Server*. Recarga sola cada vez que guardás.
+En VS Code también podés usar la extensión Live Server, que recarga sola cada vez que guardás.
 
-## Cómo agregar una pieza nueva
+## Cómo agrego una pieza
 
-1. Creá una carpeta dentro de `Modelos 3d/`, la que está **al lado** del repo, no adentro. Poné ahí las fotos y, si querés, un `detalle.txt` con la descripción.
-2. Desde la carpeta del repo, corré:
+Esto lo dejo anotado más que nada para mí.
+
+1. Creo una carpeta con las fotos dentro de `Modelos 3d/`, que está al lado del repo, no adentro. Si quiero, le sumo un `detalle.txt` con la descripción.
+2. Desde la carpeta del repo corro el script:
    ```bash
    pip install pillow          # solo la primera vez
    python scripts/procesar_fotos.py
    ```
-   El script achica las fotos, les borra los metadatos (incluida la ubicación GPS) y agrega la pieza a `data/modelos.json`.
-3. Abrí `data/modelos.json` y completá el nombre, la categoría y el resumen de la pieza nueva.
-4. Revisá cómo queda con el servidor local y subí los cambios:
+   Achica las fotos, les saca los metadatos (incluida la ubicación GPS) y agrega la pieza a `data/modelos.json`.
+3. En ese JSON completo el nombre, la categoría y el resumen.
+4. Miro cómo quedó en el servidor local y lo subo:
    ```bash
    git add .
    git commit -m "Agrego pieza: nombre de la pieza"
    git push
    ```
 
-## Estructura
+## Qué hay en cada carpeta
 
 ```
 ├── index.html              La única página: estructura y plantillas
@@ -71,7 +76,3 @@ Otra opción, si usás VS Code, es la extensión **Live Server**: clic derecho s
     ├── como-funciona.md    Explicación del código, parte por parte
     └── diario.md           Lo que voy aprendiendo en cada fase
 ```
-
-## Sobre mí
-
-Estudio Ingeniería en Computación en la Facultad de Ingeniería (Udelar) y desde 2024 tengo HmobProds, mi emprendimiento de diseño 3D e impresión FDM. Modelo en Fusion 360 y Blender.
