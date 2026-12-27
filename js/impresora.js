@@ -457,8 +457,11 @@ function imprimir(segundos) {
 }
 
 /** Un cuadro de animación. Se vuelve a pedir solo mientras haya algo para mover. */
-function animar(ahora) {
+function animar() {
   cuadro = 0;
+  // Usamos siempre el mismo reloj (performance.now), igual que en seguir(): hay navegadores
+  // que le pasan otra hora a requestAnimationFrame, y mezclar dos relojes rompe la cuenta.
+  const ahora = performance.now();
   // Tiempo desde el cuadro anterior, con tope: si la pestaña estuvo dormida no pega un salto.
   const dt = Math.min((ahora - ultimo) / 1000, 0.05);
   ultimo = ahora;
