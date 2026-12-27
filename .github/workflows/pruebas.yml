@@ -1,0 +1,32 @@
+# Corre las pruebas en GitHub en cada pull request hacia main.
+# No publica nada: de eso se encarga GitHub Pages cuando cambia main.
+name: Pruebas
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python pruebas/validar.py
+      - run: pip install -r pruebas/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python pruebas/navegador.py
+      # Las capturas quedan para descargar, también si algo falló.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: pruebas/capturas/
+          if-no-files-found: ignore

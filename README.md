@@ -48,12 +48,16 @@ Esto lo dejo anotado más que nada para mí.
    ```
    Achica las fotos, les saca los metadatos (incluida la ubicación GPS) y agrega la pieza a `data/modelos.json`.
 3. En ese JSON completo el nombre, la categoría y el resumen.
-4. Miro cómo quedó en el servidor local y lo subo:
+4. Miro cómo quedó en el servidor local, corro `python pruebas/validar.py` y lo subo en una rama aparte:
    ```bash
+   git switch -c pieza/nombre-de-la-pieza
    git add .
    git commit -m "Agrego pieza: nombre de la pieza"
-   git push
+   git push -u origin pieza/nombre-de-la-pieza
    ```
+5. Abro el pull request en GitHub. Cuando las pruebas dan bien, hago el merge y se publica.
+
+Cómo pruebo los cambios antes de publicarlos está en [`docs/entorno-de-trabajo.md`](docs/entorno-de-trabajo.md).
 
 ## Qué hay en cada carpeta
 
@@ -72,7 +76,11 @@ Esto lo dejo anotado más que nada para mí.
 ├── fonts/                  Tipografías (licencia libre SIL OFL)
 ├── scripts/
 │   └── procesar_fotos.py   Convierte las fotos originales para la web
+├── pruebas/                Lo que corro antes de publicar
+├── CLAUDE.md               Reglas para trabajar con Claude Code
+├── .claude/                Subagentes, comandos y permisos de Claude Code
 └── docs/
     ├── como-funciona.md    Explicación del código, parte por parte
+    ├── entorno-de-trabajo.md   Cómo pruebo y publico los cambios
     └── diario.md           Lo que voy aprendiendo en cada fase
 ```

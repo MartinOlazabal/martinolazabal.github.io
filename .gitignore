@@ -24,3 +24,10 @@ desktop.ini
 *.jpeg
 *.HEIC
 *.MOV
+
+# Capturas que generan las pruebas
+pruebas/capturas/
+
+# Ajustes de Claude Code que son solo de esta compu
+.claude/settings.local.json
+.env
