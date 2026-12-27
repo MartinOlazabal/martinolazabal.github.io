@@ -68,6 +68,7 @@ Esto lo dejo anotado más que nada para mí.
 │   ├── filamento.js        Los colores: cambian toda la página
 │   ├── tema.js             Tema claro y tema oscuro
 │   ├── impresora.js        La impresora interactiva de la portada
+│   ├── accesorios.js       Las herramientas que rodean la impresora
 │   ├── formas.js           Las piezas de la impresora, cortadas en capas
 │   ├── dibujo3d.js         Cómo se dibuja en 3D sobre un canvas
 │   ├── proceso.js          Los dibujos de "Cómo trabajo"

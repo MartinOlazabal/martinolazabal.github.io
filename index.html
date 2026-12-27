@@ -119,8 +119,12 @@
           Un canvas es una imagen para los lectores de pantalla, por eso lleva aria-label.
         -->
         <div class="impresora" role="group" aria-label="Impresora 3D interactiva">
-          <canvas class="impresora__lienzo" tabindex="0" role="img"
-            aria-label="Impresora 3D imprimiendo una pieza capa por capa. Con las flechas izquierda y derecha la girás."></canvas>
+          <div class="impresora__mesa">
+            <canvas class="impresora__lienzo" tabindex="0" role="img"
+              aria-label="Impresora 3D imprimiendo una pieza capa por capa. Alrededor hay herramientas: rollos, calibre, espátula, alicate, alcohol y pegamento. Con las flechas izquierda y derecha la girás."></canvas>
+            <!-- Nombre del accesorio que se señala (accesorios.js). -->
+            <p class="impresora__cartel" data-impresora="cartel" hidden><strong></strong><span></span></p>
+          </div>
           <div class="impresora__barra" aria-hidden="true"><span data-impresora="barra"></span></div>
           <div class="impresora__panel">
             <div class="impresora__fila">

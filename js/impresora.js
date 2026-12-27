@@ -18,6 +18,7 @@ import {
   crearCamara, dibujarCapa, dibujarParedes, dibujarCaja, trazarTapa, veta,
   ajustarLienzo, aRGB, tono, trazar, pocoMovimiento,
 } from "./dibujo3d.js";
+import { dibujarMesa, dibujarAccesorios, accesorioEn } from "./accesorios.js";
 import { FILAMENTOS, elegirFilamento, filamentoActual, colorCSS, pintar } from "./filamento.js";
 
 // --- Velocidades, en milímetros por segundo (para imprimir más lento, bajá la primera) ---
@@ -46,9 +47,12 @@ const botonPausa = zona.querySelector("[data-impresora='pausa']");
 const botonVelocidad = zona.querySelector("[data-impresora='velocidad']");
 const zonaFormas = zona.querySelector("[data-impresora='formas']");
 const zonaColores = zona.querySelector("[data-impresora='colores']");
+const cartel = zona.querySelector("[data-impresora='cartel']");
 const linkReal = zona.querySelector("[data-impresora='real']");
 
 const hechas = document.createElement("canvas");   // las capas ya impresas
+const detras = document.createElement("canvas");   // la mesa y los accesorios del fondo
+const delante = document.createElement("canvas");  // los accesorios de adelante
 
 let forma = FORMAS[0];
 let capas = cortar(forma);
@@ -58,6 +62,7 @@ let aspas = 0;               // ángulo del ventilador
 let vueltaRollo = 0;         // ángulo del rollo
 let acomodo = 0;             // segundos que le quedan para llegar al punto de partida
 let dibujadas = 0;           // cuántas hay ya en `hechas`
+let copiasListas = false;    // false = giró o cambió de color: hay que redibujar las copias
 let giro = forma.giro;
 let vueltaFinal = 0;         // cuánto le falta girar para lucirse al terminar
 let pausada = false;
@@ -76,15 +81,17 @@ const terminada = () => progreso >= capas.length;
 
 function medir() {
   lienzo = ajustarLienzo(canvas);
-  hechas.width = canvas.width;
-  hechas.height = canvas.height;
-  dibujadas = 0;
+  for (const copia of [hechas, detras, delante]) {
+    copia.width = canvas.width;
+    copia.height = canvas.height;
+  }
+  copiasListas = false;
 }
 
 function actualizarCamara() {
   const { ancho, alto } = lienzo;
-  const escala = Math.min(ancho / 210, alto / 243);
-  camara = crearCamara(ancho / 2, alto - 80 * escala, escala, giro);
+  const escala = Math.min(ancho / 236, alto / 251);
+  camara = crearCamara(ancho / 2, alto - 87 * escala, escala, giro);
 }
 
 function linea(ctx, a, b, grosor, color) {
@@ -374,10 +381,19 @@ function dibujar() {
   // 1. Poner al día el canvas de capas terminadas.
   const listas = Math.min(Math.floor(progreso), capas.length);
   const ctxHechas = hechas.getContext("2d");
-  if (dibujadas === 0 || dibujadas > listas) {
-    ctxHechas.setTransform(1, 0, 0, 1, 0, 0);
-    ctxHechas.clearRect(0, 0, hechas.width, hechas.height);
-    ctxHechas.setTransform(densidad, 0, 0, densidad, 0, 0);
+  if (!copiasListas || dibujadas > listas) {
+    copiasListas = true;
+    for (const copia of [hechas, detras, delante]) {
+      const c = copia.getContext("2d");
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, copia.width, copia.height);
+      c.setTransform(densidad, 0, 0, densidad, 0, 0);
+      c.lineCap = "round";
+    }
+    // Los accesorios no se mueven solos: se dibujan una vez y después se copian.
+    dibujarMesa(detras.getContext("2d"), camara);
+    dibujarAccesorios(detras.getContext("2d"), camara, color, false);
+    dibujarAccesorios(delante.getContext("2d"), camara, color, true);
     dibujadas = 0;
   }
   for (; dibujadas < listas; dibujadas++) {
@@ -388,6 +404,7 @@ function dibujar() {
   const [x, y, z] = punta;
   const cercano = camara.s > 0 ? 1 : -1;       // qué parante quedó más cerca nuestro
   ctx.clearRect(0, 0, ancho, alto);
+  ctx.drawImage(detras, 0, 0, ancho, alto);
   dibujarBase(ctx);
   dibujarParante(ctx, -cercano);
 
@@ -402,9 +419,10 @@ function dibujar() {
 
   dibujarParante(ctx, cercano);
   dibujarRollo(ctx, color);
-  const delante = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color)];
-  if (camara.c < 0) delante.reverse();         // vista de atrás: la barra tapa al cabezal
-  delante.forEach((pintarParte) => pintarParte());
+  const cabezal = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color)];
+  if (camara.c < 0) cabezal.reverse();         // vista de atrás: la barra tapa al cabezal
+  cabezal.forEach((pintarParte) => pintarParte());
+  ctx.drawImage(delante, 0, 0, ancho, alto);
 
   // 3. Los hilitos del festejo.
   for (const h of hilitos) {
@@ -489,7 +507,7 @@ function animar(ahora) {
     const paso = Math.min(vueltaFinal, dt * 1.6);
     vueltaFinal -= paso;
     giro += paso;
-    dibujadas = 0;
+    copiasListas = false;
   }
   hilitos = hilitos.filter((h) => h.y < lienzo.alto + 20);
   for (const h of hilitos) {
@@ -512,7 +530,7 @@ function seguir() {
 
 /** Repinta una vez aunque esté quieta (después de girar o cambiar el color). */
 function repintar() {
-  dibujadas = 0;
+  copiasListas = false;
   if (!cuadro) dibujar();
 }
 
@@ -545,7 +563,7 @@ function cargarForma(nueva, desde = 0) {
   giro = forma.giro;
   // Con "reducir movimiento" la pieza aparece terminada, sin animación.
   progreso = pocoMovimiento.matches ? capas.length : desde * capas.length;
-  dibujadas = 0;
+  copiasListas = false;
   vueltaFinal = 0;
   hilitos = [];
   pausada = false;
@@ -585,15 +603,34 @@ function crearBotones() {
   }));
 }
 
+/** Muestra el nombre del accesorio que está debajo del mouse (o del dedo). */
+function mostrarCartel(event) {
+  const caja = canvas.getBoundingClientRect();
+  const hallado = accesorioEn(event.clientX - caja.left, event.clientY - caja.top, camara);
+  cartel.hidden = !hallado;
+  if (!hallado) return;
+  const { nombre, uso } = hallado.accesorio;
+  cartel.querySelector("strong").textContent = nombre;
+  cartel.querySelector("span").textContent = uso;
+  // Lo ponemos arriba del objeto, sin que se salga del dibujo.
+  const mitad = cartel.offsetWidth / 2 + 8;
+  const x = Math.max(mitad, Math.min(lienzo.ancho - mitad, hallado.x));
+  const y = Math.max(cartel.offsetHeight + 8, hallado.y - 22 * camara.escala);
+  cartel.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+}
+
 function escucharGiro() {
   let anterior = null;
   canvas.addEventListener("pointerdown", (event) => {
     anterior = event.clientX;
     vueltaFinal = 0;
     canvas.setPointerCapture(event.pointerId); // seguimos el arrastre aunque salga del dibujo
+    mostrarCartel(event);
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (anterior === null) return;
+    if (anterior === null) return mostrarCartel(event);
+    if (event.clientX === anterior) return;
+    cartel.hidden = true;
     giro -= (event.clientX - anterior) * 0.011;
     anterior = event.clientX;
     repintar();
@@ -601,6 +638,7 @@ function escucharGiro() {
   for (const fin of ["pointerup", "pointercancel"]) {
     canvas.addEventListener(fin, () => { anterior = null; });
   }
+  canvas.addEventListener("pointerleave", () => { cartel.hidden = true; });
   canvas.addEventListener("keydown", (event) => {
     const sentido = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
     if (!sentido) return;
