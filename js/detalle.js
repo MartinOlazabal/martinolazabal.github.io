@@ -17,7 +17,7 @@
  */
 
 import { urlFoto, urlVideo, urlPosterVideo, dosDigitos } from "./datos.js";
-import { pintar, filamentoActual } from "./filamento.js";
+import { pintar } from "./filamento.js";
 
 // --- Referencias a los elementos del <dialog> (se buscan una sola vez) ---
 const dialogo = document.querySelector(".detalle");
@@ -104,7 +104,7 @@ function abrir(modelo) {
   // Barra superior: "Hoja 03 / 10 — Encargos a medida"
   hoja.textContent = `Hoja ${dosDigitos(posicion + 1)} / ${dosDigitos(modelos.length)} — ${modelo.categoria}`;
 
-  pintar(dialogo, modelo.filamento ?? filamentoActual().id);   // la ventana toma el color de la pieza
+  pintar(dialogo, modelo.filamento);   // la ventana toma el color de la pieza
 
   titulo.textContent = modelo.nombre;
 

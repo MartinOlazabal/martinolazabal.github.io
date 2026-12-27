@@ -1,53 +1,57 @@
 /**
  * filamento.js — el color de toda la página, como si cambiaras el rollo.
  *
- * Cada filamento es un grupo de colores. Al elegir uno, escribimos esos
- * colores en las variables CSS (--acento, --vivo...) y TODO lo que las usa
- * cambia solo: botones, bandas, etiquetas y la pieza de la impresora.
+ * Los colores NO están acá: están en css/estilos.css (sección 14), en dos
+ * versiones, una para el tema claro y otra para el oscuro. Este archivo solo
+ * marca QUÉ filamento usa cada elemento con el atributo data-filamento:
  *
- * Los colores salen de piezas reales del catálogo.
+ *     <html data-filamento="azul">   ->   el CSS define --acento, --vivo, etc.
+ *
+ * Los nombres salen de los colores de piezas reales del catálogo.
  */
 
 export const FILAMENTOS = {
-  //           color principal    para texto chico      texto encima        color de fondo que lo acompaña
-  rojo:     { nombre: "Rojo",     acento: "#e2461d", oscuro: "#b8320f", titular: "#e2461d", encima: "#ffffff", vivo: "#ffcf3a", sobreVivo: "#17191e" },
-  azul:     { nombre: "Azul",     acento: "#1f5fe0", oscuro: "#1a4cb4", titular: "#1f5fe0", encima: "#ffffff", vivo: "#8fe3c4", sobreVivo: "#17191e" },
-  amarillo: { nombre: "Amarillo", acento: "#f9b915", oscuro: "#7d5200", titular: "#d98e00", encima: "#17191e", vivo: "#2350c9", sobreVivo: "#ffffff" },
-  verde:    { nombre: "Verde",    acento: "#0f8f4f", oscuro: "#0a6b3a", titular: "#0f8f4f", encima: "#ffffff", vivo: "#ffc2d4", sobreVivo: "#17191e" },
-  menta:    { nombre: "Menta",    acento: "#7fe0b5", oscuro: "#0b6b4a", titular: "#23a877", encima: "#17191e", vivo: "#e2461d", sobreVivo: "#ffffff" },
+  rojo: "Rojo",
+  azul: "Azul",
+  amarillo: "Amarillo",
+  verde: "Verde",
+  menta: "Menta",
 };
 
 const CLAVE = "filamento";   // nombre con el que se guarda en el navegador
 let actual = "rojo";
 
-/** Escribe los colores de un filamento en un elemento (la página entera o una sola tarjeta). */
+/** Le pone un filamento a un elemento. Sin filamento, usa el color de la página. */
 export function pintar(elemento, id) {
-  const f = FILAMENTOS[id];
-  if (!f) return;            // pieza sin filamento asignado: usa el color de la página
-  elemento.style.setProperty("--acento", f.acento);
-  elemento.style.setProperty("--acento-oscuro", f.oscuro);
-  elemento.style.setProperty("--acento-titular", f.titular);
-  elemento.style.setProperty("--sobre-acento", f.encima);
-  elemento.style.setProperty("--vivo", f.vivo);
-  elemento.style.setProperty("--sobre-vivo", f.sobreVivo);
+  if (FILAMENTOS[id]) elemento.dataset.filamento = id;
+  else delete elemento.dataset.filamento;
 }
 
-export function filamentoActual() {
-  return { id: actual, ...FILAMENTOS[actual] };
+export const filamentoActual = () => actual;
+
+/**
+ * Lee un color del CSS. Un <canvas> no entiende de variables CSS, así que los
+ * dibujos piden acá el valor que corresponde al filamento y al tema de ahora.
+ *     colorCSS("acento") -> "#b5583f"
+ */
+export function colorCSS(nombre, elemento = document.documentElement) {
+  return getComputedStyle(elemento).getPropertyValue(`--${nombre}`).trim();
 }
 
-/** Cambia el color de toda la página y avisa a quien esté escuchando. */
+/** Avisa que cambiaron los colores: los dibujos lo escuchan y se repintan. */
+export function avisarColores() {
+  document.dispatchEvent(new CustomEvent("colores"));
+}
+
+/** Cambia el color de toda la página. */
 export function elegirFilamento(id) {
   if (!FILAMENTOS[id]) return;
   actual = id;
   pintar(document.documentElement, id);
   // localStorage guarda la elección para la próxima visita. En modo privado
-  // puede fallar, y no importa: por eso el try/catch vacío.
+  // puede fallar, y no importa: por eso el catch vacío.
   try { localStorage.setItem(CLAVE, id); } catch { /* sin memoria, no pasa nada */ }
-
-  // Un evento propio: los dibujos lo escuchan para repintarse. Así este módulo
-  // no necesita saber que existen.
-  document.dispatchEvent(new CustomEvent("filamento", { detail: filamentoActual() }));
+  avisarColores();
 }
 
 /** Recupera el color de la última visita, si había. */

@@ -12,13 +12,16 @@
 
 import { FORMAS, cortar } from "./formas.js";
 import { crearCamara, dibujarCapa, ajustarLienzo, aRGB, tono, trazar, pocoMovimiento } from "./dibujo3d.js";
-import { FILAMENTOS, elegirFilamento, filamentoActual } from "./filamento.js";
+import { FILAMENTOS, elegirFilamento, filamentoActual, colorCSS, pintar } from "./filamento.js";
 
 const SEGUNDOS_POR_PIEZA = 20;
 const MARCO = 60;            // medio lado de la cama
 const ALTO_MARCO = 122;
-const TINTA = "#17191e";
-const PAPEL = "#efebe2";
+// El cabezal, el rollo y la cama son iguales en los dos temas; el marco cambia
+// (oscuro sobre fondo claro y al revés) para que siempre se distinga.
+const TINTA = "#2b2e35";
+const PAPEL = "#f3f0e9";
+let colorMarco = TINTA;
 
 const zona = document.querySelector(".impresora");
 const canvas = zona.querySelector("canvas");
@@ -86,7 +89,7 @@ function columnas() {
 /** Une una esquina de arriba con sus dos vecinas. */
 function travesanos(ctx, desde, hasta) {
   for (const [x, y] of hasta) {
-    linea(ctx, camara(...desde, ALTO_MARCO), camara(x, y, ALTO_MARCO), 4 * camara.escala, TINTA);
+    linea(ctx, camara(...desde, ALTO_MARCO), camara(x, y, ALTO_MARCO), 4 * camara.escala, colorMarco);
   }
 }
 
@@ -95,7 +98,7 @@ function dibujarCama(ctx) {
   const M = MARCO + 4;
   const cama = [[-M, -M], [M, -M], [M, M], [-M, M]];
   // Dos placas, una más abajo que la otra: le dan espesor.
-  for (const [z, color] of [[-7, TINTA], [-1, "#2b2f38"]]) {
+  for (const [z, color] of [[-7, TINTA], [-1, "#3d414b"]]) {
     ctx.fillStyle = color;
     ctx.beginPath();
     trazar(ctx, cama, z, camara);
@@ -109,7 +112,7 @@ function dibujarCama(ctx) {
   ctx.globalAlpha = 1;
   // Marco de atrás: tres columnas y los dos travesaños que las unen.
   const { atras } = columnas();
-  atras.forEach(([x, y]) => linea(ctx, camara(x, y, 0), camara(x, y, ALTO_MARCO), 4 * e, TINTA));
+  atras.forEach(([x, y]) => linea(ctx, camara(x, y, 0), camara(x, y, ALTO_MARCO), 4 * e, colorMarco));
   travesanos(ctx, atras[0], atras.slice(1));
 }
 
@@ -162,7 +165,7 @@ function dibujarCabezal(ctx, [x, y, z], color, ahora) {
   const e = camara.escala;
   const [px, py] = camara(x, y, z);
   const alturaBarra = z + 22;
-  linea(ctx, camara(-MARCO, y, alturaBarra), camara(MARCO, y, alturaBarra), 3.4 * e, TINTA);
+  linea(ctx, camara(-MARCO, y, alturaBarra), camara(MARCO, y, alturaBarra), 3.4 * e, colorMarco);
   linea(ctx, camara(-MARCO, y, alturaBarra), camara(MARCO, y, alturaBarra), 1.2 * e, "#8d929c");
 
   // Boquilla (bronce)
@@ -214,7 +217,7 @@ function dibujarMarco(ctx, [cx, cy], color) {
   const e = camara.escala;
   const { atras, adelante } = columnas();
   ctx.globalAlpha = 0.25;                      // lo de adelante, transparente para no tapar la pieza
-  linea(ctx, camara(...adelante, 0), camara(...adelante, ALTO_MARCO), 4 * e, TINTA);
+  linea(ctx, camara(...adelante, 0), camara(...adelante, ALTO_MARCO), 4 * e, colorMarco);
   travesanos(ctx, adelante, atras.slice(1));
   ctx.globalAlpha = 1;
 
@@ -254,7 +257,8 @@ function dibujarMarco(ctx, [cx, cy], color) {
 function dibujar(ahora = 0) {
   if (!lienzo || !lienzo.ancho) return;
   const { ctx, ancho, alto, densidad } = lienzo;
-  const color = aRGB(filamentoActual().acento);
+  const color = aRGB(colorCSS("acento"));
+  colorMarco = colorCSS("marco");
   actualizarCamara();
 
   // 1. Poner al día el canvas de capas terminadas.
@@ -298,7 +302,7 @@ function dibujar(ahora = 0) {
 // ===========================================================================
 
 function festejar() {
-  const colores = Object.values(FILAMENTOS).map((f) => f.acento);
+  const colores = [...zonaColores.children].map((rollo) => colorCSS("acento", rollo));
   hilitos = Array.from({ length: 46 }, (_, i) => ({
     x: lienzo.ancho / 2, y: lienzo.alto * 0.45,
     vx: (Math.random() - 0.5) * 560, vy: -140 - Math.random() * 380,
@@ -369,7 +373,7 @@ function escribirEstado() {
 function actualizarBotones() {
   ultimoTexto = "";
   escribirEstado();
-  const color = filamentoActual().id;
+  const color = filamentoActual();
   zonaFormas.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === forma.id)));
   zonaColores.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === color)));
 }
@@ -405,14 +409,14 @@ function crearBotones() {
     return b;
   }));
 
-  zonaColores.replaceChildren(...Object.entries(FILAMENTOS).map(([id, f]) => {
+  zonaColores.replaceChildren(...Object.entries(FILAMENTOS).map(([id, nombre]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "rollo";
     b.dataset.id = id;
-    b.style.setProperty("--rollo", f.acento);
-    b.setAttribute("aria-label", `Filamento ${f.nombre.toLowerCase()}`);
-    b.title = f.nombre;
+    pintar(b, id);                              // cada botón muestra su propio color
+    b.setAttribute("aria-label", `Filamento ${nombre.toLowerCase()}`);
+    b.title = nombre;
     b.addEventListener("click", () => elegirFilamento(id));
     return b;
   }));
@@ -466,7 +470,7 @@ export function iniciarImpresora() {
     velocidad = velocidad === 1 ? 4 : 1;
     botonVelocidad.setAttribute("aria-pressed", String(velocidad > 1));
   });
-  document.addEventListener("filamento", () => { actualizarBotones(); repintar(); });
+  document.addEventListener("colores", () => { actualizarBotones(); repintar(); });
 
   // ResizeObserver avisa cuando cambia el tamaño del canvas; IntersectionObserver,
   // cuando entra o sale de la pantalla. Si no se ve, no gastamos batería.
@@ -478,6 +482,6 @@ export function iniciarImpresora() {
 
   medir();
   // Arranca con la pieza empezada, para que haya algo que ver desde el primer segundo.
-  const inicial = FORMAS.find((f) => f.filamento === filamentoActual().id) ?? FORMAS[0];
+  const inicial = FORMAS.find((f) => f.filamento === filamentoActual()) ?? FORMAS[0];
   cargarForma(inicial, 0.45);
 }

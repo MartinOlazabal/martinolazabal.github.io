@@ -2,7 +2,7 @@
    estilos.css — toda la apariencia del sitio.
 
    Idea visual: la página se ve como una HOJA DE PLANO TÉCNICO.
-   - Fondo de papel milimetrado.
+   - Fondo de papel milimetrado, con tema claro y tema oscuro.
    - Datos en "cajetines" (los recuadros de datos de los planos).
    - Una tipografía mono para rótulos y medidas.
    - Colores de filamento: el acento cambia según el rollo que elijas (filamento.js).
@@ -21,6 +21,7 @@
     11. Animaciones
     12. Pantallas chicas (responsive)
     13. Taller: impresora, filamento, bandas de color y efectos
+    14. Temas claro y oscuro, y colores de cada filamento
 
    Convención de nombres: BEM ("Bloque__Elemento--Modificador").
    Ej.: .tarjeta (bloque), .tarjeta__foto (elemento), .tarjeta__img--alterna
@@ -85,19 +86,8 @@
    Si mañana querés cambiar el color de acento, lo cambiás SOLO acá.
    ========================================================================== */
 :root {
-  /* Colores */
-  --papel: #efebe2;          /* fondo: papel de plano, cálido */
-  --papel-oscuro: #e4dfd2;   /* paneles y tarjetas */
-  --tinta: #17191e;          /* texto principal y bordes */
-  --tinta-suave: #52565f;    /* texto secundario */
-  --acento: #e2461d;         /* bermellón: el único color "fuerte" */
-  --acento-oscuro: #b8320f;  /* acento para texto chico sobre papel (mejor contraste) */
-  --acento-titular: #e2461d; /* acento para letras enormes */
-  --sobre-acento: #ffffff;   /* texto encima del acento */
-  --vivo: #ffcf3a;           /* color de fondo de las bandas y la impresora */
-  --sobre-vivo: #17191e;     /* texto encima de --vivo */
-  --grilla: rgb(38 92 140 / 0.09);        /* líneas finas del milimetrado */
-  --grilla-fuerte: rgb(38 92 140 / 0.16); /* líneas cada 5 cuadros */
+  /* Colores. Los que cambian con el tema y el filamento están en la sección 14. */
+  --foto-fondo: #22252b;     /* detrás de las fotos, igual en los dos temas */
 
   /* Tipografías: siempre con alternativas por si la principal no carga */
   --f-titulo: "Big Shoulders Display", "Arial Narrow", sans-serif;
@@ -110,7 +100,6 @@
   --margen: clamp(16px, 4vw, 48px);  /* clamp(mínimo, ideal, máximo) */
   --cuadro: 20px;                     /* tamaño de un cuadro del milimetrado */
 
-  color-scheme: light;
 }
 
 
@@ -335,7 +324,7 @@ p { margin: 0; }
   justify-content: space-between;
   gap: 16px;
   padding: 12px var(--margen);
-  background: rgb(239 235 226 / 0.9);
+  background: color-mix(in srgb, var(--papel) 90%, transparent);
   backdrop-filter: blur(8px);       /* desenfoca lo que pasa por detrás */
   border-bottom: var(--borde);
 }
@@ -470,7 +459,7 @@ p { margin: 0; }
   color: var(--tinta-suave);
 }
 
-.cajetin--portada { box-shadow: 8px 8px 0 var(--tinta); }
+.cajetin--portada { box-shadow: 8px 8px 0 var(--sombra); }
 .cajetin--portada dd {
   font-family: var(--f-titulo);
   font-size: 2.4rem;
@@ -649,7 +638,7 @@ p { margin: 0; }
   gap: 8px;
   margin-top: auto;      /* empuja esta línea al fondo de la tarjeta */
   padding-top: 10px;
-  border-top: 1px dashed rgb(23 25 30 / 0.35);
+  border-top: 1px dashed color-mix(in srgb, var(--tinta) 35%, transparent);
   font-family: var(--f-mono);
   font-size: 0.64rem;
   text-transform: uppercase;
@@ -826,7 +815,7 @@ p { margin: 0; }
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
-  background: var(--tinta);
+  background: var(--foto-fondo);
   border-right: var(--borde);
 }
 .visor__escenario {
@@ -849,9 +838,9 @@ p { margin: 0; }
   top: calc(50% - 44px);
   width: 42px;
   height: 42px;
-  border: 1.5px solid var(--papel);
-  background: rgb(23 25 30 / 0.6);
-  color: var(--papel);
+  border: 1.5px solid #f3f0e9;
+  background: rgb(34 37 43 / 0.6);
+  color: #f3f0e9;
   font-family: var(--f-mono);
   font-size: 1rem;
   cursor: pointer;
@@ -923,7 +912,7 @@ p { margin: 0; }
   gap: 12px;
   margin-top: auto;
   padding-top: 16px;
-  border-top: 1px dashed rgb(23 25 30 / 0.35);
+  border-top: 1px dashed color-mix(in srgb, var(--tinta) 35%, transparent);
 }
 .detalle__navegacion a {
   font-family: var(--f-mono);
@@ -1072,7 +1061,7 @@ p { margin: 0; }
 .impresora {
   border: var(--borde);
   background: var(--vivo);
-  box-shadow: 8px 8px 0 var(--tinta);
+  box-shadow: 8px 8px 0 var(--sombra);
   animation: aparece 0.6s 0.2s backwards;
 }
 .impresora__lienzo {
@@ -1122,13 +1111,13 @@ p { margin: 0; }
   border-radius: 50%;
   background: radial-gradient(circle,
     var(--papel) 0 5px, var(--tinta) 5px 6.5px,
-    var(--rollo) 6.5px 14.5px, var(--tinta) 14.5px 16px, var(--papel) 16px);
+    var(--acento) 6.5px 14.5px, var(--tinta) 14.5px 16px, var(--papel) 16px);
   cursor: pointer;
   transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .rollo:hover { transform: rotate(90deg) scale(1.12); }
 .rollo[aria-pressed="true"] { background: radial-gradient(circle,
-    var(--papel) 0 5px, var(--tinta) 5px 6.5px, var(--rollo) 6.5px); box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--tinta); }
+    var(--papel) 0 5px, var(--tinta) 5px 6.5px, var(--acento) 6.5px); box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--tinta); }
 
 /* Los datos pasan a ser una tira a todo el ancho debajo de la impresora. */
 .cajetin--portada {
@@ -1161,7 +1150,7 @@ p { margin: 0; }
 
 /* --- Tarjetas: color de la pieza e inclinación --- */
 .tarjeta { transition: transform 0.18s ease-out, box-shadow 0.2s ease; }
-.tarjeta__datos { background: color-mix(in srgb, var(--acento) 22%, var(--papel)); }
+.tarjeta__datos { background: color-mix(in srgb, var(--acento) 14%, var(--papel)); }
 .tarjeta:hover,
 .tarjeta:focus-visible {
   transform: perspective(900px) translate(-4px, -4px) rotateX(var(--giro-x, 0deg)) rotateY(var(--giro-y, 0deg));
@@ -1202,6 +1191,7 @@ p { margin: 0; }
 }
 .hueco:hover, .hueco:focus-visible { background: var(--vivo); color: var(--sobre-vivo); border-style: solid; }
 .hueco__titulo {
+  text-wrap: balance;          /* reparte las líneas parejas */
   font-family: var(--f-titulo);
   font-weight: 800;
   font-size: clamp(2.4rem, 4.6vw, 4rem);
@@ -1219,7 +1209,7 @@ p { margin: 0; }
   clip-path: inset(0 -100vmax);
 }
 #proceso { background: var(--vivo); color: var(--sobre-vivo); box-shadow: 0 0 0 100vmax var(--vivo); }
-.contacto { background: var(--acento); color: var(--sobre-acento); box-shadow: 0 0 0 100vmax var(--acento); }
+.contacto { background: var(--banda); color: var(--sobre-banda); box-shadow: 0 0 0 100vmax var(--banda); }
 #proceso .seccion__encabezado, .contacto .seccion__encabezado { border-color: currentColor; }
 #proceso .seccion__numero, .contacto .seccion__numero { color: inherit; }
 #proceso, .contacto { transition: background-color 0.35s, box-shadow 0.35s, color 0.35s; }
@@ -1237,9 +1227,11 @@ p { margin: 0; }
   align-items: center;
 }
 .contacto__frase { font-size: clamp(2.4rem, 5.4vw, 4.8rem); line-height: 1; }
+.contacto__frase { margin-bottom: 16px; }
+.contacto__detalle { max-width: 32em; margin-bottom: 28px; font-size: 1.15rem; }
 .contacto__enlaces { align-items: center; gap: 14px 22px; }
 .contacto__mail { font-size: 1.2rem; font-weight: 600; user-select: all; overflow-wrap: anywhere; }
-.contacto .boton { box-shadow: 4px 4px 0 var(--vivo); }
+.contacto .boton { box-shadow: 4px 4px 0 var(--chispa); }
 .malla { display: block; width: 100%; height: 340px; cursor: crosshair; touch-action: pan-y; }
 main:has(> .contacto) + .pie { margin-top: 0; border-top: 0; }
 
@@ -1262,4 +1254,126 @@ main:has(> .contacto) + .pie { margin-top: 0; border-top: 0; }
 @media (max-width: 560px) {
   /* Los pasos van uno abajo del otro: la flecha al costado ya no apunta a nada. */
   .proceso__paso:not(:last-child)::after { display: none; }
+}
+
+
+/* ==========================================================================
+   14. TEMAS Y FILAMENTOS
+   Dos decisiones que se combinan:
+     data-tema       en <html>: "claro" u "oscuro" (js/tema.js)
+     data-filamento  en <html>, en cada tarjeta y en cada rollo (js/filamento.js)
+   Son tonos apagados a propósito: cansan menos la vista que los puros.
+   En el oscuro tampoco usamos negro ni blanco puros, por la misma razón.
+
+     --acento          color de la pieza            --sobre-acento  texto encima de él
+     --acento-oscuro   el acento para texto chico   --acento-titular  para letras enormes
+     --vivo            fondo que lo acompaña        --chispa        hexágonos encendidos
+     --banda           fondo de Contacto            --sobre-banda   texto encima de ella
+   ========================================================================== */
+:root {
+  color-scheme: light;         /* barras de scroll y controles nativos claros */
+  --papel: #f3f0e9;            /* fondo de la página */
+  --papel-oscuro: #e9e5da;     /* paneles */
+  --tinta: #2b2e35;            /* texto y bordes */
+  --tinta-suave: #5a5e67;      /* texto secundario */
+  --sobre-vivo: var(--tinta);  /* texto encima de --vivo */
+  --sombra: #2b2e35;           /* sombras duras */
+  --marco: #41454f;            /* estructura de la impresora */
+  --grilla: rgb(70 100 130 / 0.06);
+  --grilla-fuerte: rgb(70 100 130 / 0.11);
+}
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --papel: #1d1f24;
+  --papel-oscuro: #272a31;
+  --tinta: #dedad0;
+  --tinta-suave: #a9a79f;
+  --sombra: #0f1013;
+  --marco: #959aa5;
+  --grilla: rgb(170 195 220 / 0.035);
+  --grilla-fuerte: rgb(170 195 220 / 0.07);
+}
+[data-tema="oscuro"] body::after { display: none; }   /* el grano de papel solo va en el claro */
+
+/* --- Filamentos, tema claro --- */
+:root,
+[data-filamento="rojo"] {
+  --acento: #b5583f; --acento-oscuro: #96442e; --acento-titular: #b5583f; --sobre-acento: #ffffff;
+  --vivo: #f0dfbd; --banda: #b5583f; --sobre-banda: #ffffff; --chispa: #f0dfbd;
+}
+[data-filamento="azul"] {
+  --acento: #4a6fa5; --acento-oscuro: #3b5c8c; --acento-titular: #4a6fa5; --sobre-acento: #ffffff;
+  --vivo: #d3e4dc; --banda: #4a6fa5; --sobre-banda: #ffffff; --chispa: #d3e4dc;
+}
+[data-filamento="amarillo"] {
+  --acento: #e3bd6a; --acento-oscuro: #75561b; --acento-titular: #a1761f; --sobre-acento: #2b2e35;
+  --vivo: #d0dbea; --banda: #e3bd6a; --sobre-banda: #2b2e35; --chispa: #5f7da8;
+}
+[data-filamento="verde"] {
+  --acento: #4a7c60; --acento-oscuro: #3b684f; --acento-titular: #4a7c60; --sobre-acento: #ffffff;
+  --vivo: #f0dcdd; --banda: #4a7c60; --sobre-banda: #ffffff; --chispa: #f0dcdd;
+}
+[data-filamento="menta"] {
+  --acento: #a5d3be; --acento-oscuro: #356552; --acento-titular: #4b8d72; --sobre-acento: #2b2e35;
+  --vivo: #f2d9cd; --banda: #a5d3be; --sobre-banda: #2b2e35; --chispa: #b5694f;
+}
+
+/* --- Filamentos, tema oscuro: los mismos tonos, aclarados, sobre bandas profundas --- */
+[data-tema="oscuro"][data-filamento="rojo"],
+[data-tema="oscuro"] [data-filamento="rojo"] {
+  --acento: #d08a72; --acento-oscuro: #e0a48f; --acento-titular: #d08a72; --sobre-acento: #1d1f24;
+  --vivo: #3b3428; --banda: #4d3129; --sobre-banda: #ece6d8; --chispa: #d08a72;
+}
+[data-tema="oscuro"][data-filamento="azul"],
+[data-tema="oscuro"] [data-filamento="azul"] {
+  --acento: #8ca9d3; --acento-oscuro: #a5bee2; --acento-titular: #8ca9d3; --sobre-acento: #1d1f24;
+  --vivo: #263a36; --banda: #2b3b56; --sobre-banda: #ece6d8; --chispa: #8ca9d3;
+}
+[data-tema="oscuro"][data-filamento="amarillo"],
+[data-tema="oscuro"] [data-filamento="amarillo"] {
+  --acento: #dcbb74; --acento-oscuro: #e3c98f; --acento-titular: #dcbb74; --sobre-acento: #1d1f24;
+  --vivo: #29344a; --banda: #483b21; --sobre-banda: #ece6d8; --chispa: #dcbb74;
+}
+[data-tema="oscuro"][data-filamento="verde"],
+[data-tema="oscuro"] [data-filamento="verde"] {
+  --acento: #84b597; --acento-oscuro: #9cc8ad; --acento-titular: #84b597; --sobre-acento: #1d1f24;
+  --vivo: #3d2f38; --banda: #294234; --sobre-banda: #ece6d8; --chispa: #84b597;
+}
+[data-tema="oscuro"][data-filamento="menta"],
+[data-tema="oscuro"] [data-filamento="menta"] {
+  --acento: #a5d3be; --acento-oscuro: #b4dcca; --acento-titular: #a5d3be; --sobre-acento: #1d1f24;
+  --vivo: #432f2a; --banda: #27463d; --sobre-banda: #ece6d8; --chispa: #a5d3be;
+}
+
+/* --- Botón de tema --- */
+.tema {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: var(--borde);
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--f-texto);
+  font-weight: 600;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tema:hover { background: var(--papel-oscuro); }
+.tema svg { transition: transform 0.4s; }
+.tema circle { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tema path { fill: currentColor; }
+[data-tema="oscuro"] .tema svg { transform: rotate(180deg); }
+.menu { margin-left: auto; }
+.encabezado { gap: 12px 24px; }
+
+@media (max-width: 720px) {
+  /* Marca y botón arriba; el menú, en su propia fila. */
+  .encabezado { flex-wrap: wrap; }
+  .menu { order: 3; flex-basis: 100%; justify-content: flex-start; margin-left: 0; }
+  .tema { min-height: 44px; }
+  .avance__boquilla { display: none; }
+  html { scroll-padding-top: 124px; }
 }

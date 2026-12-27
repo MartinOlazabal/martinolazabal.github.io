@@ -14,6 +14,7 @@
  *           ├─> galeria.js   (tarjetas y filtros)
  *           ├─> detalle.js   (ventana de detalle + URL)
  *           ├─> filamento.js (el color de toda la página)
+ *           ├─> tema.js      (tema claro y tema oscuro)
  *           ├─> impresora.js (la impresora de la portada)
  *           ├─> proceso.js   (los dibujos de "Cómo trabajo")
  *           ├─> malla.js     (los hexágonos de Contacto)
@@ -25,6 +26,7 @@ import { cargarModelos, cargarSitio } from "./datos.js";
 import { mostrarGaleria, iniciarFiltros } from "./galeria.js";
 import { iniciarDetalle } from "./detalle.js";
 import { recuperarFilamento } from "./filamento.js";
+import { iniciarTema } from "./tema.js";
 import { iniciarImpresora } from "./impresora.js";
 import { iniciarProceso } from "./proceso.js";
 import { iniciarMalla } from "./malla.js";
@@ -121,6 +123,7 @@ function completarContacto(sitio) {
 // Los dibujos no dependen de los datos: arrancan ya. proceso.js va antes que
 // impresora.js porque escucha el evento "forma" que esta dispara al empezar.
 recuperarFilamento();
+iniciarTema();
 iniciarProceso();
 iniciarImpresora();
 iniciarMalla();

@@ -7,16 +7,15 @@
 
 import { FORMAS, cortar } from "./formas.js";
 import { crearCamara, dibujarCapa, ajustarLienzo, aRGB, trazar } from "./dibujo3d.js";
-import { filamentoActual } from "./filamento.js";
+import { colorCSS } from "./filamento.js";
 
-const TINTA = "#17191e";
 let forma = FORMAS[0];
 
 /** Cada dibujante recibe (ctx, capas, camara, color). */
 const DIBUJANTES = {
   boceto(ctx, capas, camara) {
     // Pocas líneas, punteadas, y una cota con la altura: la idea en papel.
-    ctx.strokeStyle = TINTA;
+    ctx.strokeStyle = colorCSS("tinta");
     ctx.lineWidth = 1.6;
     ctx.setLineDash([6, 5]);
     for (const i of [0, Math.floor(capas.length / 2), capas.length - 1]) {
@@ -31,16 +30,18 @@ const DIBUJANTES = {
     ctx.stroke();
   },
   malla(ctx, capas, camara) {
-    ctx.strokeStyle = TINTA;
+    ctx.strokeStyle = colorCSS("tinta");
     ctx.lineWidth = 0.9;
     const salto = Math.max(1, Math.round(capas.length / 13));
     for (let i = 0; i < capas.length; i += salto) contornos(ctx, capas[i], camara);
     contornos(ctx, capas.at(-1), camara);
   },
   capas(ctx, capas, camara, color) {
-    ctx.strokeStyle = "rgb(23 25 30 / 0.3)";
+    ctx.strokeStyle = colorCSS("tinta");
     ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.35;
     contornos(ctx, capas.at(-1), camara);      // lo que falta, apenas marcado
+    ctx.globalAlpha = 1;
     solidas(ctx, capas.slice(0, Math.ceil(capas.length * 0.55)), camara, color);
   },
   terminada(ctx, capas, camara, color) {
@@ -66,7 +67,7 @@ function dibujar(canvas, giroExtra = 0) {
   // Centramos según la altura de la pieza: el posavasos es casi plano.
   const base = alto / 2 + forma.alto * escala * 0.44;
   const camara = crearCamara(ancho / 2, base, escala, forma.giro + giroExtra);
-  DIBUJANTES[canvas.dataset.modo](ctx, cortar(forma), camara, aRGB(filamentoActual().acento));
+  DIBUJANTES[canvas.dataset.modo](ctx, cortar(forma), camara, aRGB(colorCSS("acento")));
 }
 
 export function iniciarProceso() {
@@ -74,7 +75,7 @@ export function iniciarProceso() {
   const todos = () => lienzos.forEach((c) => dibujar(c));
 
   document.addEventListener("forma", (event) => { forma = event.detail; todos(); });
-  document.addEventListener("filamento", todos);
+  document.addEventListener("colores", todos);
   const observador = new ResizeObserver(todos);
 
   for (const canvas of lienzos) {

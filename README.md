@@ -16,7 +16,7 @@ Lo que quiero sumarle, sin apuro:
 
 - [ ] Completar las fichas (material, tiempo de impresión, medidas)
 - [ ] Un visor con Three.js para girar los modelos
-- [ ] Modo oscuro
+- [x] Modo oscuro
 - [ ] Una API con FastAPI que reemplace al JSON
 - [ ] Base de datos, primero SQLite y después PostgreSQL
 - [ ] Un panel para subir piezas sin tocar el código
@@ -66,6 +66,7 @@ Esto lo dejo anotado más que nada para mí.
 │   ├── galeria.js          Tarjetas y filtros
 │   ├── detalle.js          Ventana de detalle y navegación por URL
 │   ├── filamento.js        Los colores: cambian toda la página
+│   ├── tema.js             Tema claro y tema oscuro
 │   ├── impresora.js        La impresora interactiva de la portada
 │   ├── formas.js           Las piezas de la impresora, cortadas en capas
 │   ├── dibujo3d.js         Cómo se dibuja en 3D sobre un canvas

@@ -22,11 +22,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>HmobProds — Diseño e impresión 3D · Hugo Olazabal</title>
-  <meta name="description" content="Piezas diseñadas en Fusion 360 y Blender e impresas en FDM en Montevideo. Portfolio de Hugo Olazabal.">
+  <meta name="description" content="Si no existe, se rompió o no encaja, lo diseño y lo imprimo en 3D. Portfolio de Hugo Olazabal, Montevideo.">
 
   <!-- Open Graph: cómo se ve el link cuando lo compartís por WhatsApp o redes. -->
   <meta property="og:title" content="HmobProds — Diseño e impresión 3D">
-  <meta property="og:description" content="Piezas diseñadas e impresas en Montevideo.">
+  <meta property="og:description" content="Si no existe, se rompió o no encaja, lo diseño y lo imprimo en 3D. Montevideo.">
   <meta property="og:image" content="media/posavasos-articulado/img_0058.webp">
 
   <!-- Ícono de la pestaña: un SVG escrito directamente en la URL (un hexágono, como los del posavasos). -->
@@ -35,6 +35,18 @@
   <!-- Precargamos las dos fuentes que se ven primero, para evitar el "salto" cuando cargan. -->
   <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/martian-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- El tema (claro u oscuro) se decide acá, antes de dibujar nada, para que no haya un destello. Ver js/tema.js. -->
+  <script>
+    (() => {
+      let tema = null;
+      try { tema = localStorage.getItem("tema"); } catch {}
+      if (tema !== "claro" && tema !== "oscuro") {
+        tema = matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
+      }
+      document.documentElement.dataset.tema = tema;
+    })();
+  </script>
 
   <link rel="stylesheet" href="css/estilos.css">
 
@@ -64,6 +76,11 @@
       <a href="#contacto">Contacto</a>
     </nav>
 
+    <button class="tema" type="button">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 1 0 16z"/></svg>
+      <span class="tema__texto">Tema oscuro</span>
+    </button>
+
     <!-- La boquilla que avanza con el scroll y deja una línea de filamento (efectos.js). -->
     <div class="avance" aria-hidden="true">
       <span class="avance__linea"></span>
@@ -90,8 +107,8 @@
           </h1>
 
           <p class="bajada">
-            Soy Hugo Olazabal. Modelo en Fusion 360 y Blender e imprimo en FDM desde 2024.
-            Acá junto algunos de mis trabajos, con fotos de las piezas reales.
+            Soy Hugo Olazabal, de Montevideo. Si algo no existe, se rompió o no encaja,
+            lo diseño y lo imprimo. Las piezas de las fotos salieron todas de mi impresora.
           </p>
 
           <a class="boton" href="#piezas">Ver las piezas <span aria-hidden="true">↓</span></a>
@@ -182,25 +199,25 @@
           <span class="proceso__num" aria-hidden="true">1</span>
           <canvas class="proceso__dibujo" data-modo="boceto" aria-hidden="true"></canvas>
           <h3>La idea</h3>
-          <p>Hablo directo con cada cliente para entender qué necesita, para qué lo va a usar y con qué medidas.</p>
+          <p>Me contás qué necesitás, para qué lo vas a usar y con qué medidas. Hablás directo conmigo.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">2</span>
           <canvas class="proceso__dibujo" data-modo="malla" aria-hidden="true"></canvas>
           <h3>El modelo</h3>
-          <p>Lo diseño en Fusion 360 o en Blender, según lo que pida la pieza.</p>
+          <p>La dibujo en 3D en Fusion 360 o en Blender. La herramienta la elige la pieza.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">3</span>
           <canvas class="proceso__dibujo" data-modo="capas" aria-hidden="true"></canvas>
           <h3>La impresión</h3>
-          <p>La imprimo en FDM, capa por capa, y la pruebo antes de darla por terminada.</p>
+          <p>Capa por capa, con paciencia. Y no está terminada hasta que la pruebo.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">4</span>
           <canvas class="proceso__dibujo" data-modo="terminada" aria-hidden="true"></canvas>
           <h3>La entrega</h3>
-          <p>La pieza terminada, lista para usar.</p>
+          <p>Lo que empezó como una charla, en tu mano y listo para usar.</p>
         </li>
       </ol>
     </section>
@@ -215,14 +232,14 @@
       <div class="sobre-mi">
         <div class="sobre-mi__texto">
           <p>
-            Soy Hugo Olazabal y estudio Ingeniería en Computación en la
-            Facultad de Ingeniería de la Udelar. En 2024 empecé HmobProds, mi emprendimiento
-            de diseño 3D y fabricación aditiva: modelo las piezas, las imprimo y atiendo a
-            cada cliente de forma directa.
+            Estudio Ingeniería en Computación en la Udelar y en 2024 empecé HmobProds,
+            mi emprendimiento de diseño e impresión 3D. Modelo, imprimo y atiendo yo:
+            del primer mensaje a la pieza terminada, siempre hablás con la misma persona.
           </p>
           <p>
-            Esta web también es un proyecto de programación. La estoy construyendo desde cero,
-            con HTML, CSS y JavaScript y sin frameworks, para aprender cómo funciona cada parte.
+            Esta web es otra de mis piezas. La armo desde cero con HTML, CSS y JavaScript,
+            sin frameworks, porque quiero entender cómo funciona cada parte. Hasta la
+            impresora de la portada está hecha con código.
             <span data-repositorio hidden>El código está <a href="#">en GitHub</a>.</span>
           </p>
         </div>
@@ -246,9 +263,10 @@
 
       <div class="contacto__cuerpo">
       <div>
-      <p class="contacto__frase">¿Tenés algo para imprimir? <br>Contame la idea.</p>
+      <p class="contacto__frase">¿Tenés una idea? <br>La hacemos pieza.</p>
 
       <!-- Los botones salen de data/sitio.json. Si un dato está vacío, ese botón no se muestra. -->
+      <p class="contacto__detalle">Contame qué necesitás, para qué lo vas a usar y con qué medidas.</p>
       <div class="contacto__enlaces"></div>
       </div>
 
@@ -330,7 +348,7 @@
   <!-- El último lugar de la galería: invita a pedir una pieza. -->
   <template id="plantilla-hueco">
     <a class="hueco" href="#contacto">
-      <span class="hueco__titulo">Acá puede ir tu pieza</span>
+      <span class="hueco__titulo">Este lugar espera tu pieza</span>
       <span class="hueco__texto">Contame la idea →</span>
     </a>
   </template>

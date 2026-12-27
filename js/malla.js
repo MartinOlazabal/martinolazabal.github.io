@@ -9,7 +9,7 @@
  */
 
 import { ajustarLienzo, pocoMovimiento } from "./dibujo3d.js";
-import { filamentoActual } from "./filamento.js";
+import { colorCSS } from "./filamento.js";
 
 const RADIO = 25;
 const ALCANCE = 120;
@@ -34,7 +34,7 @@ export function iniciarMalla() {
 
   function dibujar() {
     const { ctx, ancho, alto } = lienzo;
-    const { vivo, encima } = filamentoActual();
+    const encendido = colorCSS("chispa"), quieto = colorCSS("sobre-banda");
     ctx.clearRect(0, 0, ancho, alto);
     for (const h of hexagonos) {
       const corrido = Math.min(1, Math.hypot(h.x - h.ox, h.y - h.oy) / 16);
@@ -47,10 +47,10 @@ export function iniciarMalla() {
       ctx.closePath();
       // Quieto: apenas se marca. Cuanto más se corre, más se enciende.
       ctx.globalAlpha = 0.16;
-      ctx.fillStyle = encima;
+      ctx.fillStyle = quieto;
       ctx.fill();
       ctx.globalAlpha = corrido;
-      ctx.fillStyle = vivo;
+      ctx.fillStyle = encendido;
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -101,7 +101,7 @@ export function iniciarMalla() {
     canvas.addEventListener(fin, () => { puntero = null; });
   }
 
-  document.addEventListener("filamento", () => lienzo && dibujar());
+  document.addEventListener("colores", () => lienzo && dibujar());
   new ResizeObserver(armar).observe(canvas);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) pedir(); }).observe(canvas);
 }
