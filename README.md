@@ -69,6 +69,7 @@ Esto lo dejo anotado más que nada para mí.
 │   ├── tema.js             Tema claro y tema oscuro
 │   ├── impresora.js        La impresora interactiva de la portada
 │   ├── accesorios.js       Las herramientas que rodean la impresora
+│   ├── recorrido.js        El camino de la boquilla, como un G-code
 │   ├── formas.js           Las piezas de la impresora, cortadas en capas
 │   ├── dibujo3d.js         Cómo se dibuja en 3D sobre un canvas
 │   ├── proceso.js          Los dibujos de "Cómo trabajo"

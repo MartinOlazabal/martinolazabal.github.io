@@ -72,7 +72,7 @@ Esto es un *router* en miniatura. React Router, Vue Router y compañía hacen lo
 
 ### La impresora de la portada
 
-`formas.js` hace lo mismo que un *slicer*: para cada altura `z` devuelve los contornos de esa capa. `dibujo3d.js` pasa cada punto `(x, y, z)` a la pantalla y dibuja las capas de abajo hacia arriba, así las de adelante tapan a las de atrás. `impresora.js` mueve la boquilla por esos contornos con `requestAnimationFrame`. La máquina es de cama móvil: el cabezal se mueve en X y en Z, y la cama lleva la pieza en Y. Para cambiar la velocidad, tocá `VELOCIDAD` al principio de `impresora.js`.
+`formas.js` hace lo mismo que un *slicer*: para cada altura `z` devuelve los contornos de esa capa. `dibujo3d.js` pasa cada punto `(x, y, z)` a la pantalla y dibuja las capas de abajo hacia arriba, así las de adelante tapan a las de atrás. `recorrido.js` arma con eso la lista de movimientos de la boquilla (lo que en una impresora real es el *G-code*). En cada cuadro, `impresora.js` pregunta cómo está todo en ese instante y con la misma respuesta dibuja la boquilla, el plástico y la pieza: por eso van sincronizados. La máquina es de cama móvil: el cabezal se mueve en X y en Z, y la cama lleva la pieza en Y. Para cambiar la velocidad, tocá `VELOCIDAD` al principio de `recorrido.js`.
 
 Cuando elegís otro filamento, `filamento.js` cambia el atributo `data-filamento` de `<html>` y el CSS (sección 14) cambia las variables `--acento`, `--vivo` y demás. Después dispara un evento propio (`colores`). El tema claro u oscuro (`tema.js`) funciona igual, con `data-tema`. Los dibujos lo escuchan y se repintan. Así cada módulo hace lo suyo sin conocer a los demás.
 

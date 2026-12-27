@@ -20,6 +20,7 @@
  *           ├─> malla.js     (los hexágonos de Contacto)
  *           └─> efectos.js   (scroll y mouse)
  *   impresora.js usa accesorios.js (las herramientas de la mesa).
+ *   formas.js usa recorrido.js (el camino de la boquilla).
  *   impresora.js y proceso.js usan formas.js (las piezas) y dibujo3d.js (cómo se dibujan).
  */
 

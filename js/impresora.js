@@ -4,8 +4,9 @@
  * Es una "cama móvil", como la mayoría de las FDM hogareñas:
  *   - el cabezal se mueve de costado (X) y sube con cada capa (Z);
  *   - la cama lleva la pieza hacia adelante y hacia atrás (Y).
- * La boquilla recorre los contornos de formas.js a velocidad constante y el
- * plástico aparece detrás de ella.
+ * El camino de la boquilla sale de recorrido.js. En cada cuadro le preguntamos
+ * UNA vez cómo está todo (momentoActual) y con esa respuesta dibujamos la
+ * boquilla, el plástico y la pieza: así van siempre sincronizados.
  *
  * Truco de rendimiento: las capas terminadas se guardan dibujadas en un canvas
  * aparte ("hechas"). En cada cuadro copiamos esa imagen, corrida según dónde
@@ -14,17 +15,15 @@
  */
 
 import { FORMAS, cortar } from "./formas.js";
+import { momento } from "./recorrido.js";
 import {
-  crearCamara, dibujarCapa, dibujarParedes, dibujarCaja, trazarTapa, veta,
+  crearCamara, dibujarCapa, dibujarParedes, dibujarCaja, veta, brilloTapa,
   ajustarLienzo, aRGB, tono, trazar, pocoMovimiento,
 } from "./dibujo3d.js";
 import { dibujarMesa, dibujarAccesorios, accesorioEn } from "./accesorios.js";
 import { FILAMENTOS, elegirFilamento, filamentoActual, colorCSS, pintar } from "./filamento.js";
 
-// --- Velocidades, en milímetros por segundo (para imprimir más lento, bajá la primera) ---
-const VELOCIDAD = 48;
-const VELOCIDAD_VIAJE = 120;     // cuando se muda de un contorno a otro sin tirar plástico
-const TURBO = 6;
+const TURBO = 6;                 // cuántas veces más rápido va (la velocidad normal está en recorrido.js)
 
 // --- Medidas de la máquina ---
 const CAMA = 50;                 // medio lado de la cama
@@ -35,6 +34,7 @@ const ALTO_MARCO = 126;
 const NEGRO = aRGB("#3f444e");
 const CHAPA = aRGB("#a9adb5");
 const BRONCE = aRGB("#c9a04a");
+const CALIENTE = [255, 214, 160];  // el plástico recién salido
 const TINTA = "#2b2e35";
 const PAPEL = "#f3f0e9";
 let marco = NEGRO;
@@ -212,68 +212,36 @@ function dibujarCama(ctx) {
   ctx.globalAlpha = 1;
 }
 
+/** ¿El segundo tramo arranca justo donde terminó el primero? */
+const seguidos = (uno, otro) =>
+  Boolean(uno && otro) && Math.hypot(uno.b[0] - otro.a[0], uno.b[1] - otro.a[1]) < 0.01;
+
 /**
- * El camino de la boquilla en una capa: una lista de tramos rectos.
- * Entre isla e isla hay un "viaje": se mueve sin tirar plástico.
- * `t` es cuántos segundos tarda cada tramo; `desde`, en qué segundo empieza.
+ * La capa a medio hacer: el plástico que ya salió, y nada más que ese.
+ * Cada tramo es una tirita con espesor que termina donde está la boquilla.
  */
-function caminoDe(capa) {
-  if (capa.camino) return capa.camino;
-  capa.camino = [];
-  capa.segundos = 0;
-  const agregar = (a, b, isla, viaje) => {
-    const t = Math.hypot(b[0] - a[0], b[1] - a[1]) / (viaje ? VELOCIDAD_VIAJE : VELOCIDAD);
-    capa.camino.push({ a, b, isla, viaje, t, desde: capa.segundos });
-    capa.segundos += t;
-  };
-  let anterior = null;
-  for (const isla of capa.islas) {
-    if (anterior) agregar(anterior, isla.fuera[0], isla, true);
-    isla.fuera.forEach((p, i) => agregar(p, isla.fuera[(i + 1) % isla.fuera.length], isla, false));
-    anterior = isla.fuera[0];
-  }
-  return capa.camino;
-}
-
-/** Dónde está la boquilla cuando pasó `avance` (0 a 1) de una capa. */
-function puntaEn(capa, avance) {
-  const camino = caminoDe(capa);
-  const ahora = avance * capa.segundos;
-  const tramo = camino.findLast((t) => t.desde <= ahora) ?? camino[0];
-  const k = tramo.t ? Math.min(1, (ahora - tramo.desde) / tramo.t) : 1;
-  const salto = tramo.viaje ? Math.sin(k * Math.PI) * 2.5 : 0;   // se levanta un poquito al viajar
-  return [
-    tramo.a[0] + (tramo.b[0] - tramo.a[0]) * k,
-    tramo.a[1] + (tramo.b[1] - tramo.a[1]) * k,
-    capa.z + forma.capa + salto,
-  ];
-}
-
-/** La capa a medio hacer: el plástico llega justo hasta la boquilla. */
-function dibujarCapaEnCurso(ctx, capa, indice, avance, color) {
-  const ahora = avance * capa.segundos;
+function dibujarPlastico(ctx, capa, indice, plastico, color) {
   const arriba = capa.z + forma.capa;
-  const [px, py] = puntaEn(capa, avance);
-
-  for (const isla of capa.islas) {
-    const recorridos = caminoDe(capa).filter((t) => t.isla === isla && !t.viaje && t.desde < ahora);
-    if (!recorridos.length) break;             // a esta isla todavía no llegó
-    const ultimo = recorridos.at(-1);
-    const llego = ahora >= ultimo.desde + ultimo.t;
-    const puntos = [...recorridos.map((t) => t.a), llego ? ultimo.b : [px, py]];
-
-    dibujarParedes(ctx, puntos, capa.z, arriba, color, veta(indice), camara, false);
-    // El relleno: un trazo bien ancho, recortado con la forma de la isla.
-    ctx.save();
-    trazarTapa(ctx, isla, arriba, camara);
-    ctx.clip("evenodd");
-    ctx.lineWidth = forma.pared * 2 * camara.escala;
-    ctx.lineCap = "butt";
-    ctx.strokeStyle = tono(color, 1.24);       // recién salido: un poco más claro
+  // Primero todos los costados y después todas las tapas, para que ningún costado
+  // quede encima de la tapa de al lado.
+  plastico.forEach((t, i) => {
+    const costado = (a, b) => dibujarParedes(ctx, [a, b], capa.z, arriba, color, veta(indice), camara, false);
+    costado(t.derA, t.derB);
+    costado(t.izqB, t.izqA);
+    // Las puntas del cordón: solo donde empieza y donde termina, no entre tramo y tramo.
+    if (!seguidos(plastico[i - 1], t)) costado(t.izqA, t.derA);
+    if (!seguidos(t, plastico[i + 1])) costado(t.derB, t.izqB);
+  });
+  for (const t of plastico) {
+    // Recién salido está caliente y claro; en un par de segundos toma su color.
+    const calor = Math.exp(-t.edad * 2.2);
+    const tibio = color.map((v, i) => v + (CALIENTE[i] - v) * calor * 0.75);
+    ctx.fillStyle = ctx.strokeStyle = tono(tibio, brilloTapa(indice));
+    ctx.lineWidth = 0.7;
     ctx.beginPath();
-    trazar(ctx, puntos, arriba, camara, false);
+    trazar(ctx, [t.derA, t.derB, t.izqB, t.izqA], arriba, camara);
+    ctx.fill();
     ctx.stroke();
-    ctx.restore();
   }
 }
 
@@ -286,17 +254,17 @@ function dibujarBarra(ctx, z) {
 }
 
 /** El cabezal: boquilla de bronce, bloque calefactor, disipador y ventilador. */
-function dibujarCabezal(ctx, x, z, color) {
+function dibujarCabezal(ctx, x, z, color, sale) {
   const e = camara.escala;
   const [px, py] = camara(x, 0, z);
 
-  // Resplandor del plástico caliente
-  if (!terminada()) {
-    const brillo = ctx.createRadialGradient(px, py, 0, px, py, 9 * e);
-    brillo.addColorStop(0, "rgb(255 190 120 / 0.75)");
-    brillo.addColorStop(1, "rgb(255 190 120 / 0)");
+  // Resplandor del plástico caliente: solo cuando está saliendo
+  if (sale) {
+    const brillo = ctx.createRadialGradient(px, py, 0, px, py, 6 * e);
+    brillo.addColorStop(0, "rgb(255 205 140 / 0.7)");
+    brillo.addColorStop(1, "rgb(255 205 140 / 0)");
     ctx.fillStyle = brillo;
-    ctx.fillRect(px - 9 * e, py - 9 * e, 18 * e, 18 * e);
+    ctx.fillRect(px - 6 * e, py - 6 * e, 12 * e, 12 * e);
   }
 
   ctx.fillStyle = tono(BRONCE, 1);
@@ -414,12 +382,13 @@ function dibujar() {
   ctx.translate(corrida[0] - centro[0], corrida[1] - centro[1]);
   dibujarCama(ctx);
   ctx.drawImage(hechas, 0, 0, ancho, alto);
-  if (!terminada()) dibujarCapaEnCurso(ctx, capas[listas], listas, progreso - listas, color);
+  const ahora = momentoActual();
+  if (ahora) dibujarPlastico(ctx, capas[listas], listas, ahora.plastico, color);
   ctx.restore();
 
   dibujarParante(ctx, cercano);
   dibujarRollo(ctx, color);
-  const cabezal = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color)];
+  const cabezal = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color, ahora?.sale && acomodo <= 0)];
   if (camara.c < 0) cabezal.reverse();         // vista de atrás: la barra tapa al cabezal
   cabezal.forEach((pintarParte) => pintarParte());
   ctx.drawImage(delante, 0, 0, ancho, alto);
@@ -453,11 +422,16 @@ function festejar() {
   vueltaFinal = Math.PI * 2;
 }
 
+/** Cómo está la impresión en este instante: punta, plástico... (null si ya terminó). */
+function momentoActual() {
+  if (terminada()) return null;
+  const indice = Math.floor(progreso);
+  return momento(capas[indice], progreso - indice);
+}
+
 /** Adónde tiene que estar la boquilla ahora. */
 function destino() {
-  if (terminada()) return [-34, -30, Math.min(forma.alto + 14, 92)];
-  const indice = Math.floor(progreso);
-  return puntaEn(capas[indice], progreso - indice);
+  return momentoActual()?.punta ?? [-34, -30, Math.min(forma.alto + 14, 92)];
 }
 
 /** Acerca la boquilla a un punto: en cada cuadro recorre una parte de lo que falta. */
@@ -468,10 +442,8 @@ function acercar(meta, cuanto) {
 
 /** Avanza la impresión `segundos`, pasando de capa todas las veces que haga falta. */
 function imprimir(segundos) {
-  vueltaRollo += segundos * 0.25;
   while (segundos > 0 && !terminada()) {
     const indice = Math.floor(progreso);
-    caminoDe(capas[indice]);
     const { segundos: total } = capas[indice];
     const falta = (1 - (progreso - indice)) * total;
     if (segundos < falta) {
@@ -499,6 +471,7 @@ function animar(ahora) {
     acercar(destino(), dt * 2.5);              // sube y la cama acerca la pieza
   } else if (!pausada) {
     imprimir(dt * velocidad);
+    if (momentoActual()?.sale) vueltaRollo += dt * velocidad * 0.25;   // el rollo gira solo si sale plástico
     punta = destino();
     escribirEstado();
   }

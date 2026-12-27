@@ -76,8 +76,11 @@ export function dibujarParedes(ctx, puntos, z, arriba, color, brillo, camara, ce
 /** Capas alternadas, un poco más oscuras: así se nota la "veta" del FDM. */
 export const veta = (indice) => (indice % 2 ? 0.9 : 1);
 
-/** Deja trazada la tapa de una isla, lista para rellenar o recortar con "evenodd". */
-export function trazarTapa(ctx, isla, z, camara) {
+/** El brillo de la cara de arriba. También alterna: así se distingue la capa nueva de la anterior. */
+export const brilloTapa = (indice) => (indice % 2 ? 1.08 : 1.2);
+
+/** Deja trazada la tapa de una isla, lista para rellenar con "evenodd" (que respeta los huecos). */
+function trazarTapa(ctx, isla, z, camara) {
   ctx.beginPath();
   trazar(ctx, isla.fuera, z, camara);
   isla.huecos.forEach((h) => trazar(ctx, h, z, camara));
@@ -92,7 +95,7 @@ export function dibujarCapa(ctx, capa, alturaCapa, indice, color, camara) {
       dibujarParedes(ctx, contorno, z, arriba, color, veta(indice), camara);
     }
   }
-  ctx.fillStyle = tono(color, 1.16);
+  ctx.fillStyle = tono(color, brilloTapa(indice));
   for (const isla of islas) {
     trazarTapa(ctx, isla, arriba, camara);
     ctx.fill("evenodd");
