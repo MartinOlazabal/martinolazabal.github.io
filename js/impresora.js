@@ -165,7 +165,7 @@ function dibujarPantalla(ctx) {
     if (terminada()) { ctx.arc(ojo, 9.5, 2, Math.PI, 0); ctx.stroke(); }
     else { ctx.arc(ojo, 8.5, 1.4, 0, 7); ctx.fill(); }
   }
-  ctx.font = "600 8px 'Schibsted Grotesk', sans-serif";
+  ctx.font = "600 8px Figtree, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(`${Math.floor((progreso / capas.length) * 100)}%`, ancho / 2, 20.5);
   ctx.restore();

@@ -34,7 +34,11 @@ function imprimirFotos(galeria) {
   const observador = new IntersectionObserver((entradas) => {
     for (const { isIntersecting, target } of entradas) {
       if (!isIntersecting) continue;
-      target.classList.replace("tarjeta--por-imprimir", "tarjeta--imprimiendo");
+      // decode() espera a que la foto esté lista: si no, se animaría un recuadro vacío.
+      // finally: si la foto falla, igual destapamos la tarjeta.
+      target.querySelector(".tarjeta__img").decode().catch(() => {}).finally(() => {
+        target.classList.replace("tarjeta--por-imprimir", "tarjeta--imprimiendo");
+      });
       observador.unobserve(target);
     }
   }, { threshold: 0.15 });
