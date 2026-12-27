@@ -116,13 +116,16 @@ function cortePosavasos(z) {
   return islas;
 }
 
-/** `id` coincide con el de data/modelos.json: así cada forma linkea a su pieza real. */
+/**
+ * `id` coincide con el de data/modelos.json: así cada forma linkea a su pieza real.
+ * `pared` es el espesor que la boquilla va rellenando a medida que recorre el contorno.
+ */
 export const FORMAS = [
-  { id: "codo-esquinero",       corto: "Codo",         filamento: "rojo",     alto: 80, capa: 1.7, giro: 0.58, corte: corteCodo },
-  { id: "tarro-rosca",          corto: "Tarro",        filamento: "azul",     alto: 76, capa: 1.7, giro: 0.4,  corte: corteTarro },
-  { id: "porta-credenciales",   corto: "Credencial",   filamento: "amarillo", alto: 90, capa: 1.8, giro: 0.5,  corte: cortePorta },
-  { id: "posavasos-articulado", corto: "Posavasos",    filamento: "verde",    alto: 8,  capa: 0.8, giro: 0.3,  corte: cortePosavasos },
-  { id: "pantalla-lampara",     corto: "Pantalla",     filamento: "menta",    alto: 48, capa: 1.6, giro: 0.4,  corte: cortePantalla },
+  { id: "codo-esquinero",       corto: "Codo",         filamento: "rojo",     alto: 80, capa: 1.7, giro: 0.58, pared: 15, corte: corteCodo },
+  { id: "tarro-rosca",          corto: "Tarro",        filamento: "azul",     alto: 76, capa: 1.7, giro: 0.4,  pared: 30, corte: corteTarro },
+  { id: "porta-credenciales",   corto: "Credencial",   filamento: "amarillo", alto: 90, capa: 1.8, giro: 0.5,  pared: 6, corte: cortePorta },
+  { id: "posavasos-articulado", corto: "Posavasos",    filamento: "verde",    alto: 8,  capa: 0.8, giro: 0.3,  pared: 11, corte: cortePosavasos },
+  { id: "pantalla-lampara",     corto: "Pantalla",     filamento: "menta",    alto: 48, capa: 1.6, giro: 0.4,  pared: 4, corte: cortePantalla },
 ];
 
 /** Corta una forma entera. Guarda el resultado para no repetir la cuenta. */

@@ -1067,7 +1067,7 @@ p { margin: 0; }
 .impresora__lienzo {
   display: block;
   width: 100%;
-  height: clamp(320px, 33vw, 430px);
+  height: clamp(340px, 36vw, 470px);
   cursor: grab;
   touch-action: pan-y;         /* en el celular: de costado gira, para abajo scrollea */
 }
@@ -1278,7 +1278,7 @@ main:has(> .contacto) + .pie { margin-top: 0; border-top: 0; }
   --tinta-suave: #5a5e67;      /* texto secundario */
   --sobre-vivo: var(--tinta);  /* texto encima de --vivo */
   --sombra: #2b2e35;           /* sombras duras */
-  --marco: #41454f;            /* estructura de la impresora */
+  --marco: #6b717d;            /* estructura de la impresora */
   --grilla: rgb(70 100 130 / 0.06);
   --grilla-fuerte: rgb(70 100 130 / 0.11);
 }

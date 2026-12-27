@@ -1,27 +1,42 @@
 /**
  * impresora.js — la impresora de la portada.
  *
- * Imprime de verdad (en chiquito): recorre las capas de formas.js y mueve la
- * boquilla por el contorno de cada una. Se puede girar, pausar, acelerar, y
- * cambiar de pieza y de filamento.
+ * Es una "cama móvil", como la mayoría de las FDM hogareñas:
+ *   - el cabezal se mueve de costado (X) y sube con cada capa (Z);
+ *   - la cama lleva la pieza hacia adelante y hacia atrás (Y).
+ * La boquilla recorre los contornos de formas.js a velocidad constante y el
+ * plástico aparece detrás de ella.
  *
  * Truco de rendimiento: las capas terminadas se guardan dibujadas en un canvas
- * aparte ("hechas"). En cada cuadro copiamos esa imagen y solo dibujamos la
- * capa nueva. Únicamente se redibuja todo cuando la pieza gira o cambia de color.
+ * aparte ("hechas"). En cada cuadro copiamos esa imagen, corrida según dónde
+ * esté la cama, y solo dibujamos la capa nueva. Únicamente se redibuja todo
+ * cuando la pieza gira o cambia de color.
  */
 
 import { FORMAS, cortar } from "./formas.js";
-import { crearCamara, dibujarCapa, ajustarLienzo, aRGB, tono, trazar, pocoMovimiento } from "./dibujo3d.js";
+import {
+  crearCamara, dibujarCapa, dibujarParedes, dibujarCaja, trazarTapa, veta,
+  ajustarLienzo, aRGB, tono, trazar, pocoMovimiento,
+} from "./dibujo3d.js";
 import { FILAMENTOS, elegirFilamento, filamentoActual, colorCSS, pintar } from "./filamento.js";
 
-const SEGUNDOS_POR_PIEZA = 20;
-const MARCO = 60;            // medio lado de la cama
-const ALTO_MARCO = 122;
-// El cabezal, el rollo y la cama son iguales en los dos temas; el marco cambia
-// (oscuro sobre fondo claro y al revés) para que siempre se distinga.
+// --- Velocidades, en milímetros por segundo (para imprimir más lento, bajá la primera) ---
+const VELOCIDAD = 48;
+const VELOCIDAD_VIAJE = 120;     // cuando se muda de un contorno a otro sin tirar plástico
+const TURBO = 6;
+
+// --- Medidas de la máquina ---
+const CAMA = 50;                 // medio lado de la cama
+const PARANTE = 64;              // distancia del centro a cada parante
+const ALTO_MARCO = 126;
+
+// --- Materiales. El marco sale del CSS porque cambia con el tema. ---
+const NEGRO = aRGB("#3f444e");
+const CHAPA = aRGB("#a9adb5");
+const BRONCE = aRGB("#c9a04a");
 const TINTA = "#2b2e35";
 const PAPEL = "#f3f0e9";
-let colorMarco = TINTA;
+let marco = NEGRO;
 
 const zona = document.querySelector(".impresora");
 const canvas = zona.querySelector("canvas");
@@ -38,6 +53,10 @@ const hechas = document.createElement("canvas");   // las capas ya impresas
 let forma = FORMAS[0];
 let capas = cortar(forma);
 let progreso = 0;            // en capas: 12.5 = doce capas y la mitad de la siguiente
+let punta = [0, 0, 60];      // dónde está la boquilla, medida sobre la pieza
+let aspas = 0;               // ángulo del ventilador
+let vueltaRollo = 0;         // ángulo del rollo
+let acomodo = 0;             // segundos que le quedan para llegar al punto de partida
 let dibujadas = 0;           // cuántas hay ya en `hechas`
 let giro = forma.giro;
 let vueltaFinal = 0;         // cuánto le falta girar para lucirse al terminar
@@ -48,7 +67,6 @@ let visible = true;
 let cuadro = 0;              // id del requestAnimationFrame pendiente (0 = quieta)
 let ultimo = 0;
 let hilitos = [];            // el "papel picado" de filamento
-let mirada = [0, 0];         // hacia dónde miran los ojos del cabezal
 
 const terminada = () => progreso >= capas.length;
 
@@ -65,12 +83,12 @@ function medir() {
 
 function actualizarCamara() {
   const { ancho, alto } = lienzo;
-  const escala = Math.min(ancho / 186, alto / 206);
-  camara = crearCamara(ancho / 2, alto - 47 * escala, escala, giro);
+  const escala = Math.min(ancho / 210, alto / 243);
+  camara = crearCamara(ancho / 2, alto - 80 * escala, escala, giro);
 }
 
 function linea(ctx, a, b, grosor, color) {
-  ctx.lineWidth = grosor;
+  ctx.lineWidth = grosor * camara.escala;
   ctx.strokeStyle = color;
   ctx.beginPath();
   ctx.moveTo(...a);
@@ -78,187 +96,279 @@ function linea(ctx, a, b, grosor, color) {
   ctx.stroke();
 }
 
-/** Las cuatro columnas del marco, separadas en las de atrás y las de adelante. */
-function columnas() {
-  const esquinas = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * MARCO, y * MARCO]);
-  const profundidad = ([x, y]) => x * camara.s + y * camara.c;
-  const orden = [...esquinas].sort((a, b) => profundidad(a) - profundidad(b));
-  return { atras: orden.slice(0, 3), adelante: orden[3] };
-}
-
-/** Une una esquina de arriba con sus dos vecinas. */
-function travesanos(ctx, desde, hasta) {
-  for (const [x, y] of hasta) {
-    linea(ctx, camara(...desde, ALTO_MARCO), camara(x, y, ALTO_MARCO), 4 * camara.escala, colorMarco);
+/** Un círculo parado, de frente a la máquina: el rollo y el ventilador. */
+function circuloParado(ctx, cx, y, cz, radio) {
+  ctx.beginPath();
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    ctx.lineTo(...camara(cx + Math.cos(a) * radio, y, cz + Math.sin(a) * radio));
   }
+  ctx.closePath();
 }
 
-function dibujarCama(ctx) {
-  const e = camara.escala;
-  const M = MARCO + 4;
-  const cama = [[-M, -M], [M, -M], [M, M], [-M, M]];
-  // Dos placas, una más abajo que la otra: le dan espesor.
-  for (const [z, color] of [[-7, TINTA], [-1, "#3d414b"]]) {
-    ctx.fillStyle = color;
+/** Un perfil de aluminio: una caja con su ranura al medio. */
+function perfil(ctx, desde, hasta) {
+  dibujarCaja(ctx, desde, hasta, marco, camara);
+  const medio = desde.map((v, i) => (v + hasta[i]) / 2);
+  const eje = [0, 1, 2].reduce((m, i) => (hasta[i] - desde[i] > hasta[m] - desde[m] ? i : m), 0);
+  // La ranura va en la cara que da al frente (o en la de arriba, si el perfil corre en Y).
+  const a = [...medio], b = [...medio];
+  a[eje] = desde[eje];
+  b[eje] = hasta[eje];
+  if (eje === 1) a[2] = b[2] = hasta[2];
+  else a[1] = b[1] = camara.c > 0 ? hasta[1] : desde[1];
+  linea(ctx, camara(...a), camara(...b), 1.1, tono(marco, 0.45));
+}
+
+/** La base: sombra, perfiles, patas y la pantalla. Todo lo que queda debajo de la cama. */
+function dibujarBase(ctx) {
+  ctx.fillStyle = "rgb(0 0 0 / 0.16)";
+  ctx.beginPath();
+  trazar(ctx, [[-76, -76], [100, -76], [112, 76], [-70, 82]], -27, camara);
+  ctx.fill();
+
+  const P = PARANTE;
+  const piezas = [
+    { en: [0, -66], dibujar: () => perfil(ctx, [-P, -70, -24], [P, -62, -16]) },
+    { en: [-P, 0], dibujar: () => perfil(ctx, [-P - 4, -70, -24], [-P + 4, 70, -16]) },
+    { en: [P, 0], dibujar: () => perfil(ctx, [P - 4, -70, -24], [P + 4, 70, -16]) },
+    { en: [0, 0], dibujar: () => perfil(ctx, [-7, -70, -22], [7, 70, -13]) },
+    { en: [0, 66], dibujar: () => perfil(ctx, [-P, 62, -24], [P, 70, -16]) },
+    { en: [P + 20, 64], dibujar: () => dibujarPantalla(ctx) },
+  ];
+  ordenar(piezas).forEach((pieza) => pieza.dibujar());
+}
+
+/** El algoritmo del pintor otra vez: primero lo que está más lejos. */
+function ordenar(piezas) {
+  const profundidad = ({ en: [x, y] }) => x * camara.s + y * camara.c;
+  return piezas.sort((a, b) => profundidad(a) - profundidad(b));
+}
+
+/** La pantallita: porcentaje y una cara que se pone contenta al terminar. */
+function dibujarPantalla(ctx) {
+  const x1 = PARANTE + 6, x2 = PARANTE + 40, y = 66, z1 = -25, z2 = 1;
+  dibujarCaja(ctx, [x1, y - 7, z1], [x2, y, z2], NEGRO, camara);
+  if (camara.c <= 0) return;                   // está de espaldas
+
+  // transform() inclina el dibujo para que quede pegado a la cara de la caja.
+  const [ox, oy] = camara(x1, y, z2), [dx, dy] = camara(x2, y, z2), [bx, by] = camara(x1, y, z1);
+  const ancho = x2 - x1, alto = z2 - z1;
+  ctx.save();
+  ctx.transform((dx - ox) / ancho, (dy - oy) / ancho, (bx - ox) / alto, (by - oy) / alto, ox, oy);
+  ctx.fillStyle = "#1c2a33";
+  ctx.fillRect(3, 3, ancho - 6, alto - 6);
+  ctx.fillStyle = ctx.strokeStyle = "#a9dce0";
+  ctx.lineWidth = 1.3;
+  for (const ojo of [ancho / 2 - 4.5, ancho / 2 + 4.5]) {
     ctx.beginPath();
-    trazar(ctx, cama, z, camara);
-    ctx.fill();
+    if (terminada()) { ctx.arc(ojo, 9.5, 2, Math.PI, 0); ctx.stroke(); }
+    else { ctx.arc(ojo, 8.5, 1.4, 0, 7); ctx.fill(); }
   }
-  ctx.globalAlpha = 0.22;
-  for (let i = -MARCO; i <= MARCO; i += 12) {
-    linea(ctx, camara(i, -MARCO, -1), camara(i, MARCO, -1), 1, PAPEL);
-    linea(ctx, camara(-MARCO, i, -1), camara(MARCO, i, -1), 1, PAPEL);
+  ctx.font = "600 8px 'Schibsted Grotesk', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`${Math.floor((progreso / capas.length) * 100)}%`, ancho / 2, 20.5);
+  ctx.restore();
+}
+
+/** Un parante con su varilla roscada, que gira al subir el cabezal. */
+function dibujarParante(ctx, lado) {
+  const x = lado * PARANTE;
+  // Si al girar queda justo delante de la pieza, se vuelve transparente.
+  const tapa = x * camara.s > 0 && Math.abs(x * camara.c) < 38;
+  ctx.globalAlpha = tapa ? 0.3 : 1;
+  perfil(ctx, [x - 4, -18, -16], [x + 4, -10, ALTO_MARCO]);
+  const vx = x - lado * 8;
+  const abajo = camara(vx, -12, -14), arriba = camara(vx, -12, ALTO_MARCO - 4);
+  linea(ctx, abajo, arriba, 2.2, tono(CHAPA, 0.95));
+  ctx.setLineDash([1.2 * camara.escala, 1.6 * camara.escala]);
+  ctx.lineDashOffset = -punta[2] * 2 * camara.escala;
+  linea(ctx, abajo, arriba, 2.2, tono(CHAPA, 0.55));
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+}
+
+/** La cama: carro, tornillos y la placa de impresión. Ya viene corrida con translate(). */
+function dibujarCama(ctx) {
+  const C = CAMA;
+  dibujarCaja(ctx, [-22, -30, -13], [22, 30, -10], NEGRO, camara);
+  for (const [x, y] of [[-C + 6, -C + 6], [C - 6, -C + 6], [-C + 6, C - 6], [C - 6, C - 6]]) {
+    linea(ctx, camara(x, y, -11), camara(x, y, -5), 3, tono(BRONCE, 0.9));
+  }
+  dibujarCaja(ctx, [-C, -C, -5], [C, C, -2], CHAPA, camara);
+  dibujarCaja(ctx, [-C + 1, -C + 1, -2], [C - 1, C - 1, -0.4], NEGRO, camara);
+  ctx.globalAlpha = 0.13;
+  for (let i = -40; i <= 40; i += 10) {
+    linea(ctx, camara(i, -C + 1, -0.4), camara(i, C - 1, -0.4), 0.5, PAPEL);
+    linea(ctx, camara(-C + 1, i, -0.4), camara(C - 1, i, -0.4), 0.5, PAPEL);
   }
   ctx.globalAlpha = 1;
-  // Marco de atrás: tres columnas y los dos travesaños que las unen.
-  const { atras } = columnas();
-  atras.forEach(([x, y]) => linea(ctx, camara(x, y, 0), camara(x, y, ALTO_MARCO), 4 * e, colorMarco));
-  travesanos(ctx, atras[0], atras.slice(1));
 }
 
-/** Todos los contornos de una capa, uno atrás del otro: el camino de la boquilla. */
+/**
+ * El camino de la boquilla en una capa: una lista de tramos rectos.
+ * Entre isla e isla hay un "viaje": se mueve sin tirar plástico.
+ * `t` es cuántos segundos tarda cada tramo; `desde`, en qué segundo empieza.
+ */
 function caminoDe(capa) {
-  if (!capa.camino) {
-    let total = 0;
-    capa.camino = [];
-    for (const isla of capa.islas) {
-      for (const contorno of [isla.fuera, ...isla.huecos]) {
-        contorno.forEach((punto, i) => {
-          const proximo = contorno[(i + 1) % contorno.length];
-          const largo = Math.hypot(proximo[0] - punto[0], proximo[1] - punto[1]);
-          capa.camino.push({ punto, proximo, desde: total, largo });
-          total += largo;
-        });
-      }
-    }
-    capa.largo = total;
+  if (capa.camino) return capa.camino;
+  capa.camino = [];
+  capa.segundos = 0;
+  const agregar = (a, b, isla, viaje) => {
+    const t = Math.hypot(b[0] - a[0], b[1] - a[1]) / (viaje ? VELOCIDAD_VIAJE : VELOCIDAD);
+    capa.camino.push({ a, b, isla, viaje, t, desde: capa.segundos });
+    capa.segundos += t;
+  };
+  let anterior = null;
+  for (const isla of capa.islas) {
+    if (anterior) agregar(anterior, isla.fuera[0], isla, true);
+    isla.fuera.forEach((p, i) => agregar(p, isla.fuera[(i + 1) % isla.fuera.length], isla, false));
+    anterior = isla.fuera[0];
   }
   return capa.camino;
 }
 
-/** Dibuja el filamento que va saliendo y devuelve dónde está la punta. */
-function dibujarCapaEnCurso(ctx, capa, avance, color) {
+/** Dónde está la boquilla cuando pasó `avance` (0 a 1) de una capa. */
+function puntaEn(capa, avance) {
   const camino = caminoDe(capa);
-  const recorrido = avance * capa.largo;
-  const z = capa.z + forma.capa / 2;
-  let punta = camino[0].punto;
-
-  ctx.lineWidth = forma.capa * camara.escala * 1.25;
-  ctx.strokeStyle = tono(color, 1.25);
-  ctx.beginPath();
-  for (const tramo of camino) {
-    if (tramo.desde > recorrido) break;
-    const t = Math.min(1, (recorrido - tramo.desde) / (tramo.largo || 1));
-    punta = [
-      tramo.punto[0] + (tramo.proximo[0] - tramo.punto[0]) * t,
-      tramo.punto[1] + (tramo.proximo[1] - tramo.punto[1]) * t,
-    ];
-    ctx.moveTo(...camara(...tramo.punto, z));
-    ctx.lineTo(...camara(...punta, z));
-  }
-  ctx.stroke();
-  return [...punta, z];
+  const ahora = avance * capa.segundos;
+  const tramo = camino.findLast((t) => t.desde <= ahora) ?? camino[0];
+  const k = tramo.t ? Math.min(1, (ahora - tramo.desde) / tramo.t) : 1;
+  const salto = tramo.viaje ? Math.sin(k * Math.PI) * 2.5 : 0;   // se levanta un poquito al viajar
+  return [
+    tramo.a[0] + (tramo.b[0] - tramo.a[0]) * k,
+    tramo.a[1] + (tramo.b[1] - tramo.a[1]) * k,
+    capa.z + forma.capa + salto,
+  ];
 }
 
-/** El cabezal: barra, bloque, ojitos y boquilla. */
-function dibujarCabezal(ctx, [x, y, z], color, ahora) {
-  const e = camara.escala;
-  const [px, py] = camara(x, y, z);
-  const alturaBarra = z + 22;
-  linea(ctx, camara(-MARCO, y, alturaBarra), camara(MARCO, y, alturaBarra), 3.4 * e, colorMarco);
-  linea(ctx, camara(-MARCO, y, alturaBarra), camara(MARCO, y, alturaBarra), 1.2 * e, "#8d929c");
+/** La capa a medio hacer: el plástico llega justo hasta la boquilla. */
+function dibujarCapaEnCurso(ctx, capa, indice, avance, color) {
+  const ahora = avance * capa.segundos;
+  const arriba = capa.z + forma.capa;
+  const [px, py] = puntaEn(capa, avance);
 
-  // Boquilla (bronce)
-  ctx.fillStyle = "#c9952b";
-  ctx.strokeStyle = TINTA;
-  ctx.lineWidth = 1.2 * e;
+  for (const isla of capa.islas) {
+    const recorridos = caminoDe(capa).filter((t) => t.isla === isla && !t.viaje && t.desde < ahora);
+    if (!recorridos.length) break;             // a esta isla todavía no llegó
+    const ultimo = recorridos.at(-1);
+    const llego = ahora >= ultimo.desde + ultimo.t;
+    const puntos = [...recorridos.map((t) => t.a), llego ? ultimo.b : [px, py]];
+
+    dibujarParedes(ctx, puntos, capa.z, arriba, color, veta(indice), camara, false);
+    // El relleno: un trazo bien ancho, recortado con la forma de la isla.
+    ctx.save();
+    trazarTapa(ctx, isla, arriba, camara);
+    ctx.clip("evenodd");
+    ctx.lineWidth = forma.pared * 2 * camara.escala;
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = tono(color, 1.24);       // recién salido: un poco más claro
+    ctx.beginPath();
+    trazar(ctx, puntos, arriba, camara, false);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** La barra X con su correa. Sube junto con el cabezal. */
+function dibujarBarra(ctx, z) {
+  const P = PARANTE;
+  dibujarCaja(ctx, [-P - 6, -20, z + 13], [-P + 9, -7, z + 29], NEGRO, camara);
+  dibujarCaja(ctx, [P - 9, -20, z + 13], [P + 6, -7, z + 29], NEGRO, camara);
+  perfil(ctx, [-P + 6, -16, z + 17], [P - 6, -9, z + 25]);
+}
+
+/** El cabezal: boquilla de bronce, bloque calefactor, disipador y ventilador. */
+function dibujarCabezal(ctx, x, z, color) {
+  const e = camara.escala;
+  const [px, py] = camara(x, 0, z);
+
+  // Resplandor del plástico caliente
+  if (!terminada()) {
+    const brillo = ctx.createRadialGradient(px, py, 0, px, py, 9 * e);
+    brillo.addColorStop(0, "rgb(255 190 120 / 0.75)");
+    brillo.addColorStop(1, "rgb(255 190 120 / 0)");
+    ctx.fillStyle = brillo;
+    ctx.fillRect(px - 9 * e, py - 9 * e, 18 * e, 18 * e);
+  }
+
+  ctx.fillStyle = tono(BRONCE, 1);
   ctx.beginPath();
-  ctx.moveTo(px - 1.2 * e, py);
-  ctx.lineTo(px + 1.2 * e, py);
-  ctx.lineTo(px + 5 * e, py - 7 * e);
-  ctx.lineTo(px - 5 * e, py - 7 * e);
+  ctx.moveTo(px - 0.9 * e, py);
+  ctx.lineTo(px + 0.9 * e, py);
+  ctx.lineTo(px + 3.4 * e, py - 7.5 * e);
+  ctx.lineTo(px - 3.4 * e, py - 7.5 * e);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
 
-  // Bloque
-  const ancho = 30 * e, alto = 22 * e, arriba = py - 7 * e - alto;
-  ctx.fillStyle = PAPEL;
-  ctx.beginPath();
-  ctx.roundRect(px - ancho / 2, arriba, ancho, alto, 5 * e);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = tono(color, 1);
-  ctx.beginPath();
-  ctx.roundRect(px - ancho / 2, arriba + alto - 6 * e, ancho, 6 * e, [0, 0, 5 * e, 5 * e]);
-  ctx.fill();
-  ctx.stroke();
-
-  // Ojos: parpadean un ratito cada 3,4 segundos.
-  const parpadeo = !pocoMovimiento.matches && ahora % 3400 < 130;
-  for (const lado of [-1, 1]) {
-    const ox = px + lado * 6 * e, oy = arriba + 8 * e;
-    ctx.fillStyle = TINTA;
-    ctx.beginPath();
-    if (terminada()) {                         // contenta: ojos en arco
-      ctx.lineWidth = 1.8 * e;
-      ctx.arc(ox, oy + e, 3 * e, Math.PI, 0);
-      ctx.stroke();
-    } else {
-      ctx.ellipse(ox + mirada[0] * 2 * e, oy + mirada[1] * 1.6 * e, 2.6 * e, (parpadeo ? 0.4 : 3.2) * e, 0, 0, 7);
-      ctx.fill();
-    }
+  dibujarCaja(ctx, [x - 6, -4, z + 8], [x + 6, 3, z + 13], CHAPA, camara);
+  linea(ctx, camara(x, 0, z + 13), camara(x, 0, z + 17), 4, tono(CHAPA, 0.7));
+  // Disipador: aletas finitas apiladas
+  for (let i = 0; i < 6; i++) {
+    dibujarCaja(ctx, [x - 9, -8, z + 16 + i * 3], [x + 9, 5, z + 17.6 + i * 3], i % 2 ? NEGRO : CHAPA, camara);
   }
-  return [px, arriba];
+  dibujarCaja(ctx, [x - 10, 5, z + 16], [x + 10, 9, z + 34], NEGRO, camara);
+  dibujarCaja(ctx, [x - 4, -4, z + 34], [x + 4, 4, z + 37], aRGB(PAPEL), camara);
+
+  if (camara.c > 0) {                          // el ventilador está en la cara de adelante
+    const zc = z + 25;
+    ctx.fillStyle = tono(NEGRO, 0.45);
+    circuloParado(ctx, x, 9, zc, 8);
+    ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const a = aspas + (i * Math.PI * 2) / 5;
+      linea(ctx, camara(x, 9, zc), camara(x + Math.cos(a) * 6.6, 9, zc + Math.sin(a) * 6.6), 2.4, tono(CHAPA, 0.8));
+    }
+    ctx.fillStyle = tono(color, 1);
+    circuloParado(ctx, x, 9, zc, 2.6);
+    ctx.fill();
+  }
 }
 
-/** El marco de arriba, el rollo y el filamento que baja hasta el cabezal. */
-function dibujarMarco(ctx, [cx, cy], color) {
-  const e = camara.escala;
-  const { atras, adelante } = columnas();
-  ctx.globalAlpha = 0.25;                      // lo de adelante, transparente para no tapar la pieza
-  linea(ctx, camara(...adelante, 0), camara(...adelante, ALTO_MARCO), 4 * e, colorMarco);
-  travesanos(ctx, adelante, atras.slice(1));
-  ctx.globalAlpha = 1;
+/** El travesaño de arriba y el rollo, que se desenrolla al imprimir. */
+function dibujarRollo(ctx, color) {
+  const P = PARANTE, cz = ALTO_MARCO + 27, R = 18;
+  perfil(ctx, [-P - 4, -18, ALTO_MARCO], [P + 4, -10, ALTO_MARCO + 8]);
+  dibujarCaja(ctx, [-3, -16, ALTO_MARCO + 8], [3, -12, cz], NEGRO, camara);
 
-  // El rollo va fijo en la esquina de la imagen y rueda mientras se imprime.
-  const rx = lienzo.ancho / 2 + 66 * e, ry = 25 * e, R = 19 * e;
-  ctx.lineWidth = 1.8 * e;
+  const frente = camara.c > 0 ? 1 : -1;
+  const y = (k) => -14 + k * 7 * frente;       // k = -1: tapa de atrás; k = 1: tapa de adelante
+  const disco = (k, radio, relleno) => {
+    ctx.fillStyle = relleno;
+    circuloParado(ctx, 0, y(k), cz, radio);
+    ctx.fill();
+  };
+  disco(-1, R, tono(NEGRO, 0.8));
+  for (let k = -0.8; k <= 0.8; k += 0.2) disco(k, R * 0.82, tono(color, 0.82 + (Math.round(k * 5) % 2 ? 0.1 : 0)));
+  disco(1, R, tono(NEGRO, 1.12));
+  // Ventanas de la tapa: por ahí se ve el filamento, y muestran que el rollo gira.
+  for (let i = 0; i < 5; i++) {
+    const a = -vueltaRollo + (i * Math.PI * 2) / 5;
+    ctx.fillStyle = tono(color, 1);
+    circuloParado(ctx, Math.cos(a) * R * 0.62, y(1), cz + Math.sin(a) * R * 0.62, R * 0.23);
+    ctx.fill();
+  }
+  disco(1, R * 0.24, tono(CHAPA, 1));
+}
+
+/** El filamento, del rollo al cabezal. */
+function dibujarFilamento(ctx, x, z, color) {
+  const e = camara.escala;
+  const [ax, ay] = camara(-15, -14, ALTO_MARCO + 27);
+  const [bx, by] = camara(x, 0, z + 37);
+  ctx.lineWidth = 1.7 * e;
   ctx.strokeStyle = tono(color, 1);
   ctx.beginPath();
-  ctx.moveTo(rx - R * 0.8, ry);
-  ctx.bezierCurveTo(rx - 60 * e, ry - 26 * e, cx, cy - 46 * e, cx, cy);
+  ctx.moveTo(ax, ay);
+  ctx.bezierCurveTo(ax - 14 * e, ay + 34 * e, bx, by - 30 * e, bx, by);
   ctx.stroke();
-
-  const disco = (radio, relleno) => {
-    ctx.fillStyle = relleno;
-    ctx.beginPath();
-    ctx.arc(rx, ry, radio, 0, 7);
-    ctx.fill();
-    ctx.lineWidth = 1.4 * e;
-    ctx.strokeStyle = TINTA;
-    ctx.stroke();
-  };
-  disco(R, PAPEL);
-  disco(R * 0.84, tono(color, 1));
-  ctx.strokeStyle = tono(color, 0.75);
-  for (const k of [0.72, 0.6, 0.48]) {
-    ctx.beginPath();
-    ctx.arc(rx, ry, R * k, 0, 7);
-    ctx.stroke();
-  }
-  disco(R * 0.36, PAPEL);
-  for (let i = 0; i < 3; i++) {
-    const a = progreso * 0.25 + (i * Math.PI * 2) / 3;
-    linea(ctx, [rx, ry], [rx + Math.cos(a) * R * 0.34, ry + Math.sin(a) * R * 0.34], 1.6 * e, TINTA);
-  }
 }
 
-function dibujar(ahora = 0) {
+function dibujar() {
   if (!lienzo || !lienzo.ancho) return;
   const { ctx, ancho, alto, densidad } = lienzo;
   const color = aRGB(colorCSS("acento"));
-  colorMarco = colorCSS("marco");
+  marco = aRGB(colorCSS("marco"));
   actualizarCamara();
 
   // 1. Poner al día el canvas de capas terminadas.
@@ -274,14 +384,27 @@ function dibujar(ahora = 0) {
     dibujarCapa(ctxHechas, capas[dibujadas], forma.capa, dibujadas, color, camara);
   }
 
-  // 2. Armar la escena de atrás hacia adelante.
+  // 2. Armar la escena, de atrás hacia adelante.
+  const [x, y, z] = punta;
+  const cercano = camara.s > 0 ? 1 : -1;       // qué parante quedó más cerca nuestro
   ctx.clearRect(0, 0, ancho, alto);
+  dibujarBase(ctx);
+  dibujarParante(ctx, -cercano);
+
+  // La boquilla no se mueve en Y: es la cama la que lleva la pieza hasta ella.
+  const centro = camara(0, 0, 0), corrida = camara(0, -y, 0);
+  ctx.save();
+  ctx.translate(corrida[0] - centro[0], corrida[1] - centro[1]);
   dibujarCama(ctx);
   ctx.drawImage(hechas, 0, 0, ancho, alto);
-  const punta = terminada()
-    ? [0, 0, Math.min(forma.alto + 16, 94)]
-    : dibujarCapaEnCurso(ctx, capas[listas], progreso - listas, color);
-  dibujarMarco(ctx, dibujarCabezal(ctx, punta, color, ahora), color);
+  if (!terminada()) dibujarCapaEnCurso(ctx, capas[listas], listas, progreso - listas, color);
+  ctx.restore();
+
+  dibujarParante(ctx, cercano);
+  dibujarRollo(ctx, color);
+  const delante = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color)];
+  if (camara.c < 0) delante.reverse();         // vista de atrás: la barra tapa al cabezal
+  delante.forEach((pintarParte) => pintarParte());
 
   // 3. Los hilitos del festejo.
   for (const h of hilitos) {
@@ -312,6 +435,37 @@ function festejar() {
   vueltaFinal = Math.PI * 2;
 }
 
+/** Adónde tiene que estar la boquilla ahora. */
+function destino() {
+  if (terminada()) return [-34, -30, Math.min(forma.alto + 14, 92)];
+  const indice = Math.floor(progreso);
+  return puntaEn(capas[indice], progreso - indice);
+}
+
+/** Acerca la boquilla a un punto: en cada cuadro recorre una parte de lo que falta. */
+function acercar(meta, cuanto) {
+  const k = Math.min(1, cuanto);
+  punta = punta.map((v, i) => v + (meta[i] - v) * k);
+}
+
+/** Avanza la impresión `segundos`, pasando de capa todas las veces que haga falta. */
+function imprimir(segundos) {
+  vueltaRollo += segundos * 0.25;
+  while (segundos > 0 && !terminada()) {
+    const indice = Math.floor(progreso);
+    caminoDe(capas[indice]);
+    const { segundos: total } = capas[indice];
+    const falta = (1 - (progreso - indice)) * total;
+    if (segundos < falta) {
+      progreso += segundos / total;
+      return;
+    }
+    segundos -= falta;
+    progreso = indice + 1;
+  }
+  if (terminada()) festejar();
+}
+
 /** Un cuadro de animación. Se vuelve a pedir solo mientras haya algo para mover. */
 function animar(ahora) {
   cuadro = 0;
@@ -319,11 +473,18 @@ function animar(ahora) {
   const dt = Math.min((ahora - ultimo) / 1000, 0.05);
   ultimo = ahora;
 
-  if (!pausada && !terminada()) {
-    progreso = Math.min(capas.length, progreso + (dt * velocidad * capas.length) / SEGUNDOS_POR_PIEZA);
-    if (terminada()) festejar();
+  if (acomodo > 0) {
+    // Antes de arrancar, el cabezal baja suavemente hasta el punto de partida.
+    acomodo -= dt;
+    acercar(destino(), dt * 5);
+  } else if (terminada()) {
+    acercar(destino(), dt * 2.5);              // sube y la cama acerca la pieza
+  } else if (!pausada) {
+    imprimir(dt * velocidad);
+    punta = destino();
     escribirEstado();
   }
+  if (!pausada && !terminada()) aspas -= dt * 14;
   if (vueltaFinal > 0) {
     const paso = Math.min(vueltaFinal, dt * 1.6);
     vueltaFinal -= paso;
@@ -337,12 +498,12 @@ function animar(ahora) {
     h.y += h.vy * dt;
     h.a += h.va * dt;
   }
-  dibujar(ahora);
+  dibujar();
   seguir();
 }
 
 function seguir() {
-  const hayMovimiento = (!pausada && !terminada()) || vueltaFinal > 0 || hilitos.length > 0;
+  const hayMovimiento = acomodo > 0 || (!pausada && !terminada()) || vueltaFinal > 0 || hilitos.length > 0;
   if (visible && hayMovimiento && !cuadro) {
     if (!ultimo || performance.now() - ultimo > 200) ultimo = performance.now();
     cuadro = requestAnimationFrame(animar);
@@ -352,7 +513,7 @@ function seguir() {
 /** Repinta una vez aunque esté quieta (después de girar o cambiar el color). */
 function repintar() {
   dibujadas = 0;
-  if (!cuadro) dibujar(performance.now());
+  if (!cuadro) dibujar();
 }
 
 // ===========================================================================
@@ -388,6 +549,8 @@ function cargarForma(nueva, desde = 0) {
   vueltaFinal = 0;
   hilitos = [];
   pausada = false;
+  acomodo = pocoMovimiento.matches ? 0 : 1;
+  if (pocoMovimiento.matches) punta = destino();
   linkReal.href = `#/pieza/${forma.id}`;
   actualizarBotones();
   document.dispatchEvent(new CustomEvent("forma", { detail: forma }));
@@ -445,15 +608,6 @@ function escucharGiro() {
     giro += sentido * 0.2;
     repintar();
   });
-  // Los ojos siguen al mouse por toda la página.
-  window.addEventListener("pointermove", (event) => {
-    if (!visible) return;
-    const caja = canvas.getBoundingClientRect();
-    const dx = event.clientX - (caja.left + caja.width / 2);
-    const dy = event.clientY - (caja.top + caja.height / 2);
-    const d = Math.hypot(dx, dy) || 1;
-    mirada = [dx / d, dy / d];
-  }, { passive: true });
 }
 
 export function iniciarImpresora() {
@@ -467,7 +621,7 @@ export function iniciarImpresora() {
     seguir();
   });
   botonVelocidad.addEventListener("click", () => {
-    velocidad = velocidad === 1 ? 4 : 1;
+    velocidad = velocidad === 1 ? TURBO : 1;
     botonVelocidad.setAttribute("aria-pressed", String(velocidad > 1));
   });
   document.addEventListener("colores", () => { actualizarBotones(); repintar(); });
