@@ -22,19 +22,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>HmobProds — Diseño e impresión 3D · Hugo Olazabal</title>
-  <meta name="description" content="Piezas diseñadas en Fusion 360 y Blender e impresas en FDM en Montevideo. Portfolio de Hugo Olazabal.">
+  <meta name="description" content="Si no existe, se rompió o no encaja, lo diseño y lo imprimo en 3D. Portfolio de Hugo Olazabal, Montevideo.">
 
   <!-- Open Graph: cómo se ve el link cuando lo compartís por WhatsApp o redes. -->
   <meta property="og:title" content="HmobProds — Diseño e impresión 3D">
-  <meta property="og:description" content="Piezas diseñadas e impresas en Montevideo.">
+  <meta property="og:description" content="Si no existe, se rompió o no encaja, lo diseño y lo imprimo en 3D. Montevideo.">
   <meta property="og:image" content="media/posavasos-articulado/img_0058.webp">
 
   <!-- Ícono de la pestaña: un SVG escrito directamente en la URL (un hexágono, como los del posavasos). -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13z' fill='%23E2461D'/%3E%3C/svg%3E">
 
   <!-- Precargamos las dos fuentes que se ven primero, para evitar el "salto" cuando cargan. -->
-  <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/martian-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- El tema (claro u oscuro) se decide acá, antes de dibujar nada, para que no haya un destello. Ver js/tema.js. -->
+  <script>
+    (() => {
+      let tema = null;
+      try { tema = localStorage.getItem("tema"); } catch {}
+      if (tema !== "claro" && tema !== "oscuro") {
+        tema = matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
+      }
+      document.documentElement.dataset.tema = tema;
+    })();
+  </script>
 
   <link rel="stylesheet" href="css/estilos.css">
 
@@ -63,6 +75,17 @@
       <a href="#sobre-mi">Sobre mí</a>
       <a href="#contacto">Contacto</a>
     </nav>
+
+    <button class="tema" type="button">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 1 0 16z"/></svg>
+      <span class="tema__texto">Tema oscuro</span>
+    </button>
+
+    <!-- La boquilla que avanza con el scroll y deja una línea de filamento (efectos.js). -->
+    <div class="avance" aria-hidden="true">
+      <span class="avance__linea"></span>
+      <svg class="avance__boquilla" viewBox="0 0 24 22" width="24" height="22"><path d="M3 1h18v9h-4l-3.5 10h-3L7 10H3z"/></svg>
+    </div>
   </header>
 
   <main id="inicio">
@@ -84,41 +107,68 @@
           </h1>
 
           <p class="bajada">
-            Soy Hugo Olazabal. Modelo en Fusion 360 y Blender e imprimo en FDM desde 2024.
-            Acá junto algunos de mis trabajos, con fotos de las piezas reales.
+            Soy Hugo Olazabal, de Montevideo. Si algo no existe, se rompió o no encaja,
+            lo diseño y lo imprimo. Las piezas de las fotos salieron todas de mi impresora.
           </p>
 
           <a class="boton" href="#piezas">Ver las piezas <span aria-hidden="true">↓</span></a>
         </div>
 
         <!--
-          Un "cajetín" es el recuadro de datos que tienen los planos técnicos.
-          Los números con data-dato="..." los completa main.js a partir del catálogo,
-          así nunca quedan desactualizados.
+          La impresora: impresora.js dibuja en el <canvas> y crea los botones.
+          Un canvas es una imagen para los lectores de pantalla, por eso lleva aria-label.
         -->
-        <dl class="cajetin cajetin--portada">
-          <div class="cajetin__fila">
-            <dt>Piezas</dt>
-            <dd data-dato="piezas">—</dd>
+        <div class="impresora" role="group" aria-label="Impresora 3D interactiva">
+          <div class="impresora__mesa">
+            <canvas class="impresora__lienzo" tabindex="0" role="img"
+              aria-label="Impresora 3D imprimiendo una pieza capa por capa. Alrededor hay herramientas: rollos, calibre, espátula, alicate, alcohol y pegamento. Con las flechas izquierda y derecha la girás."></canvas>
+            <!-- Nombre del accesorio que se señala (accesorios.js). -->
+            <p class="impresora__cartel" data-impresora="cartel" hidden><strong></strong><span></span></p>
           </div>
-          <div class="cajetin__fila">
-            <dt>Fotos</dt>
-            <dd data-dato="fotos">—</dd>
+          <div class="impresora__barra" aria-hidden="true"><span data-impresora="barra"></span></div>
+          <div class="impresora__panel">
+            <div class="impresora__fila">
+              <strong class="impresora__estado" data-impresora="estado"></strong>
+              <button class="filtro" type="button" data-impresora="pausa">Pausar</button>
+              <button class="filtro" type="button" data-impresora="velocidad" aria-pressed="false">Turbo</button>
+              <a class="impresora__real" data-impresora="real" href="#piezas">Ver la pieza real →</a>
+            </div>
+            <div class="impresora__fila" data-impresora="formas" role="group" aria-label="Elegir qué imprimir"></div>
+            <div class="impresora__fila">
+              <span class="impresora__rotulo">Cambiá el filamento</span>
+              <span class="rollos" data-impresora="colores" role="group" aria-label="Elegir el filamento"></span>
+            </div>
           </div>
-          <div class="cajetin__fila">
-            <dt>Videos</dt>
-            <dd data-dato="videos">—</dd>
-          </div>
-          <div class="cajetin__fila">
-            <dt>Desde</dt>
-            <dd>2024</dd>
-          </div>
-          <div class="cajetin__fila cajetin__fila--ancha">
-            <dt>Herramientas</dt>
-            <dd>Fusion 360 · Blender</dd>
-          </div>
-        </dl>
+        </div>
       </div>
+
+      <!--
+        Un "cajetín" es el recuadro de datos que tienen los planos técnicos.
+        Los números con data-dato="..." los completa main.js a partir del catálogo,
+        así nunca quedan desactualizados.
+      -->
+      <dl class="cajetin cajetin--portada">
+        <div class="cajetin__fila">
+          <dt>Piezas</dt>
+          <dd data-dato="piezas">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Fotos</dt>
+          <dd data-dato="fotos">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Videos</dt>
+          <dd data-dato="videos">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Desde</dt>
+          <dd>2024</dd>
+        </div>
+        <div class="cajetin__fila cajetin__fila--ancha">
+          <dt>Herramientas</dt>
+          <dd>Fusion 360 · Blender</dd>
+        </div>
+      </dl>
     </section>
 
     <!-- ============================== GALERÍA ============================== -->
@@ -151,23 +201,27 @@
       <ol class="proceso">
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">1</span>
+          <canvas class="proceso__dibujo" data-modo="boceto" aria-hidden="true"></canvas>
           <h3>La idea</h3>
-          <p>Hablo directo con cada cliente para entender qué necesita, para qué lo va a usar y con qué medidas.</p>
+          <p>Me contás qué necesitás, para qué lo vas a usar y con qué medidas. Hablás directo conmigo.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">2</span>
+          <canvas class="proceso__dibujo" data-modo="malla" aria-hidden="true"></canvas>
           <h3>El modelo</h3>
-          <p>Lo diseño en Fusion 360 o en Blender, según lo que pida la pieza.</p>
+          <p>La dibujo en 3D en Fusion 360 o en Blender. La herramienta la elige la pieza.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">3</span>
+          <canvas class="proceso__dibujo" data-modo="capas" aria-hidden="true"></canvas>
           <h3>La impresión</h3>
-          <p>La imprimo en FDM, capa por capa, y la pruebo antes de darla por terminada.</p>
+          <p>Capa por capa, con paciencia. Y no está terminada hasta que la pruebo.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">4</span>
+          <canvas class="proceso__dibujo" data-modo="terminada" aria-hidden="true"></canvas>
           <h3>La entrega</h3>
-          <p>La pieza terminada, lista para usar.</p>
+          <p>Lo que empezó como una charla, en tu mano y listo para usar.</p>
         </li>
       </ol>
     </section>
@@ -182,14 +236,14 @@
       <div class="sobre-mi">
         <div class="sobre-mi__texto">
           <p>
-            Soy Hugo Olazabal y estudio Ingeniería en Computación en la
-            Facultad de Ingeniería de la Udelar. En 2024 empecé HmobProds, mi emprendimiento
-            de diseño 3D y fabricación aditiva: modelo las piezas, las imprimo y atiendo a
-            cada cliente de forma directa.
+            Estudio Ingeniería en Computación en la Udelar y en 2024 empecé HmobProds,
+            mi emprendimiento de diseño e impresión 3D. Modelo, imprimo y atiendo yo:
+            del primer mensaje a la pieza terminada, siempre hablás con la misma persona.
           </p>
           <p>
-            Esta web también es un proyecto de programación. La estoy construyendo desde cero,
-            con HTML, CSS y JavaScript y sin frameworks, para aprender cómo funciona cada parte.
+            Esta web es otra de mis piezas. La armo desde cero con HTML, CSS y JavaScript,
+            sin frameworks, porque quiero entender cómo funciona cada parte. Hasta la
+            impresora de la portada está hecha con código.
             <span data-repositorio hidden>El código está <a href="#">en GitHub</a>.</span>
           </p>
         </div>
@@ -211,10 +265,18 @@
         <h2 class="seccion__titulo" id="titulo-contacto">Contacto</h2>
       </header>
 
-      <p class="contacto__frase">¿Tenés algo para imprimir? <br>Contame la idea.</p>
+      <div class="contacto__cuerpo">
+      <div>
+      <p class="contacto__frase">¿Tenés una idea? <br>La hacemos pieza.</p>
 
       <!-- Los botones salen de data/sitio.json. Si un dato está vacío, ese botón no se muestra. -->
+      <p class="contacto__detalle">Contame qué necesitás, para qué lo vas a usar y con qué medidas.</p>
       <div class="contacto__enlaces"></div>
+      </div>
+
+      <!-- Una malla de hexágonos como la del posavasos: se mueve al tocarla (malla.js). -->
+      <canvas class="malla" aria-hidden="true"></canvas>
+      </div>
     </section>
   </main>
 
@@ -284,6 +346,14 @@
           <span class="tarjeta__fotos"></span>
         </p>
       </div>
+    </a>
+  </template>
+
+  <!-- El último lugar de la galería: invita a pedir una pieza. -->
+  <template id="plantilla-hueco">
+    <a class="hueco" href="#contacto">
+      <span class="hueco__titulo">Este lugar espera tu pieza</span>
+      <span class="hueco__texto">Contame la idea →</span>
     </a>
   </template>
 </body>

@@ -12,10 +12,12 @@
  */
 
 import { urlFoto, dosDigitos } from "./datos.js";
+import { pintar } from "./filamento.js";
 
 // document.querySelector busca el PRIMER elemento que coincide con un selector CSS.
 const contenedor = document.querySelector(".galeria");
 const plantilla = document.querySelector("#plantilla-tarjeta");
+const plantillaHueco = document.querySelector("#plantilla-hueco");
 const zonaFiltros = document.querySelector(".filtros");
 const contador = document.querySelector(".contador");
 
@@ -35,6 +37,8 @@ function crearTarjeta(modelo, indice, total) {
   tarjeta.href = `#/pieza/${modelo.id}`;
   tarjeta.dataset.categoria = modelo.categoria;   // queda como data-categoria="..."
   tarjeta.style.setProperty("--i", indice);        // para el retraso de la animación (ver CSS)
+
+  pintar(tarjeta, modelo.filamento);               // el color real de la pieza, si está cargado
 
   // --- Fotos: la portada y, si hay, una segunda que aparece al pasar el mouse ---
   const [imgPortada, imgAlterna] = tarjeta.querySelectorAll(".tarjeta__img");
@@ -86,7 +90,7 @@ export function mostrarGaleria(modelos) {
   // .map() transforma cada modelo en su tarjeta.
   // replaceChildren(...lista) vacía el contenedor y agrega todas de una vez.
   const tarjetas = modelos.map((modelo, i) => crearTarjeta(modelo, i, modelos.length));
-  contenedor.replaceChildren(...tarjetas);
+  contenedor.replaceChildren(...tarjetas, plantillaHueco.content.cloneNode(true));
   actualizarContador(modelos.length, modelos.length);
 }
 
