@@ -63,6 +63,12 @@
       <a href="#sobre-mi">Sobre mí</a>
       <a href="#contacto">Contacto</a>
     </nav>
+
+    <!-- La boquilla que avanza con el scroll y deja una línea de filamento (efectos.js). -->
+    <div class="avance" aria-hidden="true">
+      <span class="avance__linea"></span>
+      <svg class="avance__boquilla" viewBox="0 0 24 22" width="24" height="22"><path d="M3 1h18v9h-4l-3.5 10h-3L7 10H3z"/></svg>
+    </div>
   </header>
 
   <main id="inicio">
@@ -92,33 +98,56 @@
         </div>
 
         <!--
-          Un "cajetín" es el recuadro de datos que tienen los planos técnicos.
-          Los números con data-dato="..." los completa main.js a partir del catálogo,
-          así nunca quedan desactualizados.
+          La impresora: impresora.js dibuja en el <canvas> y crea los botones.
+          Un canvas es una imagen para los lectores de pantalla, por eso lleva aria-label.
         -->
-        <dl class="cajetin cajetin--portada">
-          <div class="cajetin__fila">
-            <dt>Piezas</dt>
-            <dd data-dato="piezas">—</dd>
+        <div class="impresora" role="group" aria-label="Impresora 3D interactiva">
+          <canvas class="impresora__lienzo" tabindex="0" role="img"
+            aria-label="Impresora 3D imprimiendo una pieza capa por capa. Con las flechas izquierda y derecha la girás."></canvas>
+          <div class="impresora__barra" aria-hidden="true"><span data-impresora="barra"></span></div>
+          <div class="impresora__panel">
+            <div class="impresora__fila">
+              <strong class="impresora__estado" data-impresora="estado"></strong>
+              <button class="filtro" type="button" data-impresora="pausa">Pausar</button>
+              <button class="filtro" type="button" data-impresora="velocidad" aria-pressed="false">Turbo</button>
+              <a class="impresora__real" data-impresora="real" href="#piezas">Ver la pieza real →</a>
+            </div>
+            <div class="impresora__fila" data-impresora="formas" role="group" aria-label="Elegir qué imprimir"></div>
+            <div class="impresora__fila">
+              <span class="impresora__rotulo">Cambiá el filamento</span>
+              <span class="rollos" data-impresora="colores" role="group" aria-label="Elegir el filamento"></span>
+            </div>
           </div>
-          <div class="cajetin__fila">
-            <dt>Fotos</dt>
-            <dd data-dato="fotos">—</dd>
-          </div>
-          <div class="cajetin__fila">
-            <dt>Videos</dt>
-            <dd data-dato="videos">—</dd>
-          </div>
-          <div class="cajetin__fila">
-            <dt>Desde</dt>
-            <dd>2024</dd>
-          </div>
-          <div class="cajetin__fila cajetin__fila--ancha">
-            <dt>Herramientas</dt>
-            <dd>Fusion 360 · Blender</dd>
-          </div>
-        </dl>
+        </div>
       </div>
+
+      <!--
+        Un "cajetín" es el recuadro de datos que tienen los planos técnicos.
+        Los números con data-dato="..." los completa main.js a partir del catálogo,
+        así nunca quedan desactualizados.
+      -->
+      <dl class="cajetin cajetin--portada">
+        <div class="cajetin__fila">
+          <dt>Piezas</dt>
+          <dd data-dato="piezas">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Fotos</dt>
+          <dd data-dato="fotos">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Videos</dt>
+          <dd data-dato="videos">—</dd>
+        </div>
+        <div class="cajetin__fila">
+          <dt>Desde</dt>
+          <dd>2024</dd>
+        </div>
+        <div class="cajetin__fila cajetin__fila--ancha">
+          <dt>Herramientas</dt>
+          <dd>Fusion 360 · Blender</dd>
+        </div>
+      </dl>
     </section>
 
     <!-- ============================== GALERÍA ============================== -->
@@ -151,21 +180,25 @@
       <ol class="proceso">
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">1</span>
+          <canvas class="proceso__dibujo" data-modo="boceto" aria-hidden="true"></canvas>
           <h3>La idea</h3>
           <p>Hablo directo con cada cliente para entender qué necesita, para qué lo va a usar y con qué medidas.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">2</span>
+          <canvas class="proceso__dibujo" data-modo="malla" aria-hidden="true"></canvas>
           <h3>El modelo</h3>
           <p>Lo diseño en Fusion 360 o en Blender, según lo que pida la pieza.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">3</span>
+          <canvas class="proceso__dibujo" data-modo="capas" aria-hidden="true"></canvas>
           <h3>La impresión</h3>
           <p>La imprimo en FDM, capa por capa, y la pruebo antes de darla por terminada.</p>
         </li>
         <li class="proceso__paso">
           <span class="proceso__num" aria-hidden="true">4</span>
+          <canvas class="proceso__dibujo" data-modo="terminada" aria-hidden="true"></canvas>
           <h3>La entrega</h3>
           <p>La pieza terminada, lista para usar.</p>
         </li>
@@ -211,10 +244,17 @@
         <h2 class="seccion__titulo" id="titulo-contacto">Contacto</h2>
       </header>
 
+      <div class="contacto__cuerpo">
+      <div>
       <p class="contacto__frase">¿Tenés algo para imprimir? <br>Contame la idea.</p>
 
       <!-- Los botones salen de data/sitio.json. Si un dato está vacío, ese botón no se muestra. -->
       <div class="contacto__enlaces"></div>
+      </div>
+
+      <!-- Una malla de hexágonos como la del posavasos: se mueve al tocarla (malla.js). -->
+      <canvas class="malla" aria-hidden="true"></canvas>
+      </div>
     </section>
   </main>
 
@@ -284,6 +324,14 @@
           <span class="tarjeta__fotos"></span>
         </p>
       </div>
+    </a>
+  </template>
+
+  <!-- El último lugar de la galería: invita a pedir una pieza. -->
+  <template id="plantilla-hueco">
+    <a class="hueco" href="#contacto">
+      <span class="hueco__titulo">Acá puede ir tu pieza</span>
+      <span class="hueco__texto">Contame la idea →</span>
     </a>
   </template>
 </body>

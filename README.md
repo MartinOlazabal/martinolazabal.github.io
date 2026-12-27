@@ -64,7 +64,14 @@ Esto lo dejo anotado más que nada para mí.
 │   ├── main.js             Punto de entrada: arranca todo
 │   ├── datos.js            De dónde salen los datos (el día de mañana, la API)
 │   ├── galeria.js          Tarjetas y filtros
-│   └── detalle.js          Ventana de detalle y navegación por URL
+│   ├── detalle.js          Ventana de detalle y navegación por URL
+│   ├── filamento.js        Los colores: cambian toda la página
+│   ├── impresora.js        La impresora interactiva de la portada
+│   ├── formas.js           Las piezas de la impresora, cortadas en capas
+│   ├── dibujo3d.js         Cómo se dibuja en 3D sobre un canvas
+│   ├── proceso.js          Los dibujos de "Cómo trabajo"
+│   ├── malla.js            Los hexágonos de Contacto
+│   └── efectos.js          Animaciones de scroll y mouse
 ├── data/
 │   ├── modelos.json        El catálogo de piezas
 │   └── sitio.json          Datos de contacto y link al repo

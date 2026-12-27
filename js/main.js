@@ -7,16 +7,28 @@
  *   2. Dibuja la galería y los filtros.
  *   3. Prepara la vista de detalle.
  *   4. Completa los números de la portada y los datos de contacto.
+ *   5. Enciende lo interactivo: impresora, proceso, malla y efectos.
  *
  * Mapa de módulos:
  *   main.js ──> datos.js     (de dónde salen los datos)
  *           ├─> galeria.js   (tarjetas y filtros)
- *           └─> detalle.js   (ventana de detalle + URL)
+ *           ├─> detalle.js   (ventana de detalle + URL)
+ *           ├─> filamento.js (el color de toda la página)
+ *           ├─> impresora.js (la impresora de la portada)
+ *           ├─> proceso.js   (los dibujos de "Cómo trabajo")
+ *           ├─> malla.js     (los hexágonos de Contacto)
+ *           └─> efectos.js   (scroll y mouse)
+ *   impresora.js y proceso.js usan formas.js (las piezas) y dibujo3d.js (cómo se dibujan).
  */
 
 import { cargarModelos, cargarSitio } from "./datos.js";
 import { mostrarGaleria, iniciarFiltros } from "./galeria.js";
 import { iniciarDetalle } from "./detalle.js";
+import { recuperarFilamento } from "./filamento.js";
+import { iniciarImpresora } from "./impresora.js";
+import { iniciarProceso } from "./proceso.js";
+import { iniciarMalla } from "./malla.js";
+import { iniciarEfectos } from "./efectos.js";
 
 async function iniciar() {
   try {
@@ -29,6 +41,7 @@ async function iniciar() {
     iniciarDetalle(modelos);
     completarDatos(modelos);
     completarContacto(sitio);
+    iniciarEfectos();
   } catch (error) {
     // Si algo falla (por ejemplo, abriste index.html con doble clic en vez de
     // usar un servidor), lo mostramos en la página y en la consola (F12).
@@ -83,6 +96,15 @@ function completarContacto(sitio) {
       return a;
     });
 
+  // La dirección también va escrita: en compus sin programa de mail, el botón
+  // no abre nada, pero el texto siempre se puede copiar.
+  if (email) {
+    const direccion = document.createElement("p");
+    direccion.className = "contacto__mail";
+    direccion.textContent = email;
+    botones.push(direccion);
+  }
+
   if (botones.length === 0) {
     console.warn("Completá tus datos de contacto en data/sitio.json");
   }
@@ -95,5 +117,12 @@ function completarContacto(sitio) {
     aviso.hidden = false;
   }
 }
+
+// Los dibujos no dependen de los datos: arrancan ya. proceso.js va antes que
+// impresora.js porque escucha el evento "forma" que esta dispara al empezar.
+recuperarFilamento();
+iniciarProceso();
+iniciarImpresora();
+iniciarMalla();
 
 iniciar();

@@ -35,6 +35,7 @@ Lo importante es que **solo `js/datos.js` sabe de dónde vienen los datos**. Cua
   "carpeta": "porta credenciales",   // nombre de la carpeta de fotos originales
   "nombre": "Porta credenciales",
   "categoria": "Accesorios",         // los filtros se arman solos con esto
+  "filamento": "amarillo",           // color de la tarjeta (opcional; ver FILAMENTOS en filamento.js)
   "resumen": "...",                  // una línea, para la tarjeta
   "descripcion": "...",              // texto largo; "\n\n" separa párrafos
   "destacado": "Más de 200 vendidos",// etiqueta roja (o null)
@@ -69,6 +70,12 @@ Así:
 
 Esto es un *router* en miniatura. React Router, Vue Router y compañía hacen lo mismo con más funciones.
 
+### La impresora de la portada
+
+`formas.js` hace lo mismo que un *slicer*: para cada altura `z` devuelve los contornos de esa capa. `dibujo3d.js` pasa cada punto `(x, y, z)` a la pantalla y dibuja las capas de abajo hacia arriba, así las de adelante tapan a las de atrás. `impresora.js` mueve la boquilla por esos contornos con `requestAnimationFrame`.
+
+Cuando elegís otro filamento, `filamento.js` cambia las variables CSS (`--acento`, `--vivo`) y dispara un evento propio (`filamento`). Los dibujos lo escuchan y se repintan. Así cada módulo hace lo suyo sin conocer a los demás.
+
 ## 4. Conceptos de JavaScript que aparecen (para buscar y estudiar)
 
 | Concepto | Dónde verlo |
@@ -102,6 +109,8 @@ Esto es un *router* en miniatura. React Router, Vue Router y compañía hacen lo
 | `prefers-reduced-motion` | sección 11 |
 | Media queries (responsive) | sección 12 |
 | `:has()` | `html:has(dialog[open])` |
+| `color-mix()` | `.tarjeta__datos` |
+| `transform` 3D con `perspective` | `.tarjeta:hover` |
 | BEM para nombrar clases | todo el archivo |
 
 ## 6. El script de fotos
