@@ -252,7 +252,9 @@ def main() -> None:
         # 3. Actualizar la lista de fotos RESPETANDO el orden que ya tenías
         #    (la primera foto de la lista es la portada), y agregar las nuevas
         #    al final.
-        ya_ordenadas = [f for f in modelo["fotos"] if f in encontradas]
+        #    "estudio" es la portada retocada: no sale de la carpeta de originales,
+        #    así que la conservamos siempre.
+        ya_ordenadas = [f for f in modelo["fotos"] if f in encontradas or f == "estudio"]
         nuevas = [f for f in encontradas if f not in ya_ordenadas]
         modelo["fotos"] = ya_ordenadas + nuevas
 

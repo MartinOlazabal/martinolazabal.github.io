@@ -123,6 +123,8 @@ Cuando elegís otro filamento, `filamento.js` cambia el atributo `data-filamento
 
 Es *incremental*: si una foto ya fue procesada y no cambió, la saltea.
 
+La portada de cada pieza es `estudio.webp`: la misma foto real, recortada y puesta sobre un fondo liso con sombra. No la genera el script, pero la respeta. Para volver a la foto original como portada, sacá `"estudio"` de la lista `fotos` de esa pieza.
+
 ## 7. Publicar en GitHub Pages
 
 1. Subí los cambios (`git push`).
