@@ -1,0 +1,173 @@
+/* ==========================================================================
+   panel.css — la apariencia del panel. Usa los mismos colores y letras que la
+   página (css/estilos.css, secciones 2 y 14, filamento rojo). Son una copia
+   porque el panel vive en otra dirección.
+   ========================================================================== */
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fuentes/fredoka-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("/fuentes/figtree-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --papel: #f3f0e9;
+  --papel-oscuro: #e9e5da;
+  --tinta: #2b2e35;
+  --tinta-suave: #5a5e67;
+  --acento: #b5583f;
+  --acento-oscuro: #96442e;
+  --vivo: #f0dfbd;
+  --grilla: rgb(70 100 130 / 0.06);
+  --borde: 1.5px solid var(--tinta);
+}
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --papel: #1d1f24;
+  --papel-oscuro: #272a31;
+  --tinta: #dedad0;
+  --tinta-suave: #a9a79f;
+  --acento: #d08a72;
+  --acento-oscuro: #e0a48f;
+  --vivo: #3b3428;
+  --grilla: rgb(170 195 220 / 0.035);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* que ningún display de abajo le gane a hidden */
+
+body {
+  margin: 0;
+  color: var(--tinta);
+  background-color: var(--papel);
+  background-image:
+    linear-gradient(var(--grilla) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grilla) 1px, transparent 1px);
+  background-size: 20px 20px;
+  font: 1.0625rem/1.55 "Figtree", "Segoe UI", sans-serif;
+}
+h1, legend, .marca, .soltar__titulo { font-family: "Fredoka", "Trebuchet MS", sans-serif; font-weight: 600; }
+h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; }
+p { margin: 0; }
+a { color: var(--acento-oscuro); }
+code { padding: 1px 5px; background: var(--papel-oscuro); overflow-wrap: anywhere; }
+:focus-visible { outline: 2.5px solid var(--acento); outline-offset: 3px; }
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  min-height: 68px;
+  padding: 10px clamp(16px, 4vw, 48px);
+  border-bottom: var(--borde);
+  background: var(--papel);
+}
+.marca { font-size: 1.35rem; }
+.marca__prods { color: var(--acento-oscuro); }
+.sesion { display: flex; align-items: center; gap: 14px; }
+
+main {
+  display: grid;
+  gap: 24px;
+  width: min(760px, 100% - 32px);
+  margin: clamp(24px, 6vw, 56px) auto 80px;
+}
+form { display: grid; gap: 24px; }
+.caja {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  min-width: 0;                /* fieldset no se achica solo: sin esto se sale en el celular */
+  margin: 0;
+  padding: clamp(18px, 4vw, 32px);
+  border: var(--borde);
+  background: var(--papel);
+}
+.caja > * { max-width: 100%; }
+.caja ol { display: grid; gap: 10px; margin: 0; padding-left: 1.3em; }
+legend { padding: 0 8px; font-size: 1.25rem; }
+.nota { color: var(--tinta-suave); font-size: 0.95rem; }
+.aviso { padding: 14px 18px; border: var(--borde); border-left: 8px solid var(--acento); background: var(--vivo); }
+
+.boton {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.6em 1.3em;
+  border: var(--borde);
+  background: var(--tinta);
+  color: var(--papel);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.boton:hover { background: var(--acento-oscuro); }
+.boton:disabled { opacity: 0.45; cursor: not-allowed; }
+.boton--claro { min-height: 44px; background: var(--papel); color: var(--tinta); }
+.boton--claro:hover { background: var(--papel-oscuro); }
+.acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+
+fieldset > label:not(.opcion), .nueva, .nueva label { display: grid; gap: 6px; width: 100%; font-weight: 600; }
+.nueva { gap: 16px; }
+select, textarea, input:not([type]) {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: var(--borde);
+  border-radius: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font: inherit;               /* 17px: con menos de 16, el iPhone hace zoom al tocar */
+  font-weight: 400;
+}
+textarea { resize: vertical; }
+
+/* El input de archivos queda invisible pero ocupa toda el área: así funciona con teclado y con el dedo. */
+.soltar {
+  position: relative;
+  justify-items: center;
+  padding: 32px 16px;
+  border: 2.5px dashed var(--tinta);
+  text-align: center;
+}
+.soltar span { font-weight: 400; }
+.soltar .soltar__titulo { font-size: 1.4rem; font-weight: 600; }
+.soltar input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.soltar:hover, .soltar--encima { background: var(--vivo); }
+.soltar:focus-within { outline: 2.5px solid var(--acento); outline-offset: 3px; }
+
+.fotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fotos:empty { display: none; }
+.foto { display: grid; border: var(--borde); }
+.foto img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #22252b; }
+.foto .opcion { padding: 0 10px; }
+.opcion { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.opcion input { width: 18px; height: 18px; margin: 0; accent-color: var(--acento); }
+.foto__quitar {
+  min-height: 44px;
+  border: 0;
+  border-top: var(--borde);
+  background: var(--papel-oscuro);
+  color: var(--tinta);
+  font: inherit;
+  cursor: pointer;
+}

@@ -1,0 +1,27 @@
+// Configuración del Worker (el servidor del panel) para Cloudflare.
+// Nada de lo que hay acá es secreto. Las claves se cargan aparte, en el panel de
+// Cloudflare (ver README.md), y NUNCA se escriben en un archivo del repo.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hmobprods-panel",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],   // para usar Buffer (pasar fotos a base64 rápido)
+
+  // Los archivos de publico/ se sirven tal cual. Lo demás (/api/...) va a src/index.js.
+  "assets": { "directory": "./publico" },
+
+  // Una sola dirección pública: sin copias de prueba con otra URL.
+  "workers_dev": true,
+  "preview_urls": false,
+
+  "vars": {
+    // El ÚNICO usuario de GitHub que puede entrar. Es el número y no el nombre porque
+    // el nombre se puede cambiar (y otra persona podría quedarse con el viejo).
+    // Es público: https://api.github.com/users/MartinOlazabal
+    "ADMIN_ID": "82739637",
+    "REPO": "MartinOlazabal/martinolazabal.github.io",
+    "RAMA": "main",
+    "SITIO": "https://martinolazabal.github.io"
+  }
+}

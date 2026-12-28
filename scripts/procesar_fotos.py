@@ -249,6 +249,10 @@ def main() -> None:
                 # Por ahora, un video por modelo (el primero que aparezca).
                 modelo["video"] = procesar_video(archivo, carpeta_salida)
 
+        # Las fotos que subiste desde el panel (carpeta panel/) no están en la carpeta
+        # de originales. Las contamos como encontradas para no sacarlas del catálogo.
+        encontradas += [f for f in modelo["fotos"] if f.startswith("panel-")]
+
         # 3. Actualizar la lista de fotos RESPETANDO el orden que ya tenías
         #    (la primera foto de la lista es la portada), y agregar las nuevas
         #    al final.

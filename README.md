@@ -19,7 +19,7 @@ Lo que quiero sumarle, sin apuro:
 - [x] Modo oscuro
 - [ ] Una API con FastAPI que reemplace al JSON
 - [ ] Base de datos, primero SQLite y después PostgreSQL
-- [ ] Un panel para subir piezas sin tocar el código
+- [x] Un panel para subir piezas sin tocar el código (carpeta [`panel/`](panel/README.md))
 - [ ] Un cotizador: subís un STL y te da volumen, peso y costo aproximado
 
 ## Para correrla en tu compu
@@ -82,6 +82,7 @@ Esto lo dejo anotado más que nada para mí.
 ├── fonts/                  Tipografías (licencia libre SIL OFL)
 ├── scripts/
 │   └── procesar_fotos.py   Convierte las fotos originales para la web
+├── panel/                  El login y la carga de fotos (corre en Cloudflare, no en GitHub Pages)
 └── docs/
     ├── como-funciona.md    Explicación del código, parte por parte
     └── diario.md           Lo que voy aprendiendo en cada fase
