@@ -123,8 +123,6 @@ Cuando elegís otro filamento, `filamento.js` cambia el atributo `data-filamento
 
 Es *incremental*: si una foto ya fue procesada y no cambió, la saltea.
 
-Las fotos que subís desde el panel (sección 8) no pasan por este script, pero el script las respeta: las reconoce porque su nombre empieza con `panel-`.
-
 ## 7. Publicar en GitHub Pages
 
 1. Subí los cambios (`git push`).
@@ -144,3 +142,5 @@ El archivo vacío `.nojekyll` le avisa a GitHub que no procese el sitio con Jeky
 ## 8. El panel para subir fotos
 
 La carpeta `panel/` es una aplicación aparte: tiene un servidor chico (un *Worker* de Cloudflare) que comprueba quién sos y hace el commit por vos. No corre en GitHub Pages, porque ahí no se puede ejecutar código de servidor. Es el primer *backend* de verdad del proyecto. Está explicado en [`panel/README.md`](../panel/README.md).
+
+Las fotos que subís desde ahí no pasan por `procesar_fotos.py`, pero el script las respeta: las reconoce porque su nombre empieza con `panel-`.
