@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  index.html — la página del panel.
+  Tiene cuatro pantallas y panel.js muestra una sola a la vez. Que el HTML se pueda
+  leer sin haber entrado no es un problema: acá no hay ningún dato ni clave. Lo que
+  importa (leer y escribir en el repo) lo decide el servidor, en src/index.js.
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Panel de fotos · HmobProds</title>
+  <link rel="icon" href="/icono.svg">
+  <script src="/tema.js"></script>
+  <link rel="stylesheet" href="/panel.css">
+  <script type="module" src="/panel.js"></script>
+</head>
+<body>
+  <header class="encabezado">
+    <p class="marca"><span class="marca__hmob">HMOB</span> <span class="marca__prods">PRODS</span></p>
+    <div class="sesion" id="sesion" hidden>
+      <span id="usuario"></span>
+      <button class="boton boton--claro" type="button" id="salir">Salir</button>
+    </div>
+  </header>
+
+  <main>
+    <p class="aviso" id="aviso" role="alert" hidden></p>
+
+    <section data-pantalla="cargando"><p>Cargando…</p></section>
+
+    <!-- Solo aparece la primera vez, hasta que se cargan las claves en Cloudflare. -->
+    <section data-pantalla="configurar" class="caja" hidden>
+      <h1>Falta un paso</h1>
+      <p>El servidor ya funciona. Ahora hay que crear la GitHub App que te va a dejar entrar.</p>
+      <ol>
+        <li><a id="crear-app" target="_blank" rel="noopener">Abrí el formulario ya completado</a> y tocá <strong>Create GitHub App</strong>.</li>
+        <li>En esa página, tocá <strong>Generate a new client secret</strong>.</li>
+        <li>En Cloudflare, en <strong>Settings → Variables and Secrets</strong> de este Worker, agregá dos valores de tipo <strong>Secret</strong>:
+          <code>GITHUB_CLIENT_ID</code> y <code>GITHUB_CLIENT_SECRET</code>.</li>
+        <li>De nuevo en GitHub, entrá a <strong>Install App</strong> y elegí <strong>solo</strong> el repo de tu página.</li>
+        <li>Recargá esta página.</li>
+      </ol>
+      <p class="nota">El client secret es como una contraseña: pegalo solo en Cloudflare.</p>
+    </section>
+
+    <section data-pantalla="ingresar" class="caja" hidden>
+      <h1>Panel de fotos</h1>
+      <p>Entrá con tu cuenta de GitHub para subir fotos a tu página.</p>
+      <a class="boton" href="/api/entrar">Entrar con GitHub</a>
+      <p class="nota">Solo entra la cuenta dueña del sitio. Tu contraseña la escribís en GitHub, nunca acá.</p>
+    </section>
+
+    <form data-pantalla="panel" id="formulario" hidden>
+      <h1>Subir fotos</h1>
+
+      <fieldset class="caja">
+        <legend>1. La pieza</legend>
+        <label>¿A qué pieza pertenecen?
+          <select id="pieza"></select>
+        </label>
+
+        <div class="nueva" id="nueva" hidden>
+          <label>Nombre <input id="nombre" maxlength="80" autocomplete="off"></label>
+          <label>Categoría <input id="categoria" maxlength="40" list="categorias" autocomplete="off"></label>
+          <datalist id="categorias"></datalist>
+          <label>Resumen, en una línea <input id="resumen" maxlength="140" autocomplete="off"></label>
+          <label>Descripción (opcional) <textarea id="descripcion" maxlength="2000" rows="4"></textarea></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="caja">
+        <legend>2. Las fotos</legend>
+        <label class="soltar" id="soltar">
+          <span class="soltar__titulo">Elegí las fotos</span>
+          <span>o arrastralas hasta acá. Hasta 12 por vez.</span>
+          <input type="file" id="archivos" accept="image/jpeg,image/png,image/webp" multiple>
+        </label>
+        <p id="progreso" aria-live="polite" hidden></p>
+        <ul class="fotos" id="fotos"></ul>
+        <label class="opcion" id="opcion-portada" hidden>
+          <input type="radio" name="portada" value="" checked> Dejar la portada que ya tiene
+        </label>
+        <p class="nota">Las fotos se achican y se les borra la ubicación antes de salir de tu dispositivo.
+          Fijate que no se vean datos personales de fondo: una vez publicadas, quedan en el historial del repo.</p>
+      </fieldset>
+
+      <button class="boton" type="submit" id="publicar" disabled>Publicar en mi página</button>
+    </form>
+
+    <section data-pantalla="listo" class="caja" hidden>
+      <h1>Listo, ya se publicó</h1>
+      <p id="listo-texto"></p>
+      <p>GitHub tarda uno o dos minutos en actualizar la página. Si todavía no las ves, esperá un poco y recargá.</p>
+      <p class="acciones">
+        <a class="boton" id="ver-pieza" target="_blank" rel="noopener">Ver la pieza</a>
+        <button class="boton boton--claro" type="button" id="otra">Subir más fotos</button>
+      </p>
+    </section>
+  </main>
+
+  <!-- Una foto elegida. panel.js copia este molde por cada archivo. -->
+  <template id="plantilla-foto">
+    <li class="foto">
+      <img alt="">
+      <label class="opcion"><input type="radio" name="portada"> Portada</label>
+      <button class="foto__quitar" type="button">Quitar</button>
+    </li>
+  </template>
+</body>
+</html>
