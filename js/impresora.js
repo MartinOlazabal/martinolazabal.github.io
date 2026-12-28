@@ -29,6 +29,8 @@ const TURBO = 6;                 // cuántas veces más rápido va (la velocidad
 const CAMA = 50;                 // medio lado de la cama
 const PARANTE = 64;              // distancia del centro a cada parante
 const ALTO_MARCO = 126;
+// El rollo cuelga por delante del travesaño, así el filamento baja libre hasta el cabezal.
+const ROLLO = { y: -2, z: ALTO_MARCO + 27, tapa: 18, bobina: 14.8 };
 
 // --- Materiales. El marco sale del CSS porque cambia con el tema. ---
 const NEGRO = aRGB("#3f444e");
@@ -300,43 +302,69 @@ function dibujarCabezal(ctx, x, z, color, sale) {
   }
 }
 
-/** El travesaño de arriba y el rollo, que se desenrolla al imprimir. */
-function dibujarRollo(ctx, color) {
-  const P = PARANTE, cz = ALTO_MARCO + 27, R = 18;
+/** El travesaño de arriba, con el soporte del que cuelga el rollo. */
+function dibujarTravesano(ctx) {
+  const P = PARANTE;
   perfil(ctx, [-P - 4, -18, ALTO_MARCO], [P + 4, -10, ALTO_MARCO + 8]);
-  dibujarCaja(ctx, [-3, -16, ALTO_MARCO + 8], [3, -12, cz], NEGRO, camara);
-
-  const frente = camara.c > 0 ? 1 : -1;
-  const y = (k) => -14 + k * 7 * frente;       // k = -1: tapa de atrás; k = 1: tapa de adelante
-  const disco = (k, radio, relleno) => {
-    ctx.fillStyle = relleno;
-    circuloParado(ctx, 0, y(k), cz, radio);
-    ctx.fill();
-  };
-  disco(-1, R, tono(NEGRO, 0.8));
-  for (let k = -0.8; k <= 0.8; k += 0.2) disco(k, R * 0.82, tono(color, 0.82 + (Math.round(k * 5) % 2 ? 0.1 : 0)));
-  disco(1, R, tono(NEGRO, 1.12));
-  // Ventanas de la tapa: por ahí se ve el filamento, y muestran que el rollo gira.
-  for (let i = 0; i < 5; i++) {
-    const a = -vueltaRollo + (i * Math.PI * 2) / 5;
-    ctx.fillStyle = tono(color, 1);
-    circuloParado(ctx, Math.cos(a) * R * 0.62, y(1), cz + Math.sin(a) * R * 0.62, R * 0.23);
-    ctx.fill();
-  }
-  disco(1, R * 0.24, tono(CHAPA, 1));
+  dibujarCaja(ctx, [-3.5, -17, ALTO_MARCO + 8], [3.5, -12, ROLLO.z + 3], NEGRO, camara);
 }
 
-/** El filamento, del rollo al cabezal. */
+/** Un disco del rollo. `k` = -1 es la tapa del fondo y 1 la que nos queda más cerca. */
+function disco(ctx, k, radio, relleno) {
+  ctx.fillStyle = relleno;
+  circuloParado(ctx, 0, ROLLO.y + k * 7 * (camara.c > 0 ? 1 : -1), ROLLO.z, radio);
+  ctx.fill();
+}
+
+/** La tapa del fondo y el filamento enrollado. */
+function dibujarBobina(ctx, color) {
+  disco(ctx, -1, ROLLO.tapa, tono(NEGRO, 0.8));
+  for (let i = -4; i <= 4; i++) disco(ctx, i / 5, ROLLO.bobina, tono(color, i % 2 ? 0.92 : 0.82));
+}
+
+/** La tapa de adelante. Va después del filamento, porque este sale de entre las dos tapas. */
+function dibujarTapaRollo(ctx, color) {
+  disco(ctx, 1, ROLLO.tapa, tono(NEGRO, 1.12));
+  // Ventanas: por ahí se ve el filamento, y muestran que el rollo gira.
+  const y = ROLLO.y + 7 * (camara.c > 0 ? 1 : -1);
+  for (let i = 0; i < 5; i++) {
+    const a = vueltaRollo + (i * Math.PI * 2) / 5;
+    ctx.fillStyle = tono(color, 1);
+    circuloParado(ctx, Math.cos(a) * ROLLO.tapa * 0.6, y, ROLLO.z + Math.sin(a) * ROLLO.tapa * 0.6, ROLLO.tapa * 0.2);
+    ctx.fill();
+  }
+  disco(ctx, 1, ROLLO.tapa * 0.24, tono(CHAPA, 1));
+}
+
+/**
+ * El filamento, del rollo al cabezal.
+ * Se despega de la bobina por la tangente, como un hilo de un carretel: por eso el
+ * punto de salida se corre solo cuando el cabezal se mueve.
+ */
 function dibujarFilamento(ctx, x, z, color) {
-  const e = camara.escala;
-  const [ax, ay] = camara(-15, -14, ALTO_MARCO + 27);
-  const [bx, by] = camara(x, 0, z + 37);
-  ctx.lineWidth = 1.7 * e;
-  ctx.strokeStyle = tono(color, 1);
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.bezierCurveTo(ax - 14 * e, ay + 34 * e, bx, by - 30 * e, bx, by);
-  ctx.stroke();
+  const r = ROLLO.bobina;
+  const llegada = [x, 0, z + 37];
+  const dx = llegada[0], dz = llegada[2] - ROLLO.z;
+  const lejos = Math.hypot(dx, dz);
+  const a = Math.atan2(dz, dx) - Math.acos(Math.min(1, r / lejos));
+  const salida = [Math.cos(a) * r, ROLLO.y, ROLLO.z + Math.sin(a) * r];
+  // Sale en la dirección en que gira la bobina y entra derechito, desde arriba, al cabezal.
+  const tira = lejos * 0.4;
+  const c1 = [salida[0] - Math.sin(a) * tira, ROLLO.y, salida[2] + Math.cos(a) * tira];
+  const c2 = [x, 0, llegada[2] + tira];
+  const curva = () => {
+    ctx.beginPath();
+    ctx.moveTo(...camara(...salida));
+    ctx.bezierCurveTo(...camara(...c1), ...camara(...c2), ...camara(...llegada));
+    ctx.stroke();
+  };
+  // Dos pasadas: un borde oscuro y el color, para que se vea redondo.
+  ctx.lineWidth = 2.1 * camara.escala;
+  ctx.strokeStyle = tono(color, 0.72);
+  curva();
+  ctx.lineWidth = 1.3 * camara.escala;
+  ctx.strokeStyle = tono(color, 1.12);
+  curva();
 }
 
 function dibujar() {
@@ -387,10 +415,21 @@ function dibujar() {
   ctx.restore();
 
   dibujarParante(ctx, cercano);
-  dibujarRollo(ctx, color);
-  const cabezal = [() => dibujarBarra(ctx, z), () => dibujarFilamento(ctx, x, z, color), () => dibujarCabezal(ctx, x, z, color, ahora?.sale && acomodo <= 0)];
-  if (camara.c < 0) cabezal.reverse();         // vista de atrás: la barra tapa al cabezal
-  cabezal.forEach((pintarParte) => pintarParte());
+  // La punta de arriba de la máquina, de atrás hacia adelante. Si la miramos desde
+  // atrás, el orden es exactamente el contrario.
+  const partes = [
+    () => dibujarTravesano(ctx),
+    () => dibujarBobina(ctx, color),
+    () => dibujarBarra(ctx, z),
+    () => dibujarFilamento(ctx, x, z, color),
+    () => dibujarCabezal(ctx, x, z, color, ahora?.sale && acomodo <= 0),
+  ];
+  if (camara.c < 0) {
+    const [travesano, bobina, barraX, filamento, cabezal] = partes;
+    partes.splice(0, 5, cabezal, bobina, filamento, barraX, travesano);
+  }
+  partes.forEach((pintarParte) => pintarParte());
+  dibujarTapaRollo(ctx, color);
   ctx.drawImage(delante, 0, 0, ancho, alto);
 
   // 3. Los hilitos del festejo.
@@ -457,8 +496,11 @@ function imprimir(segundos) {
 }
 
 /** Un cuadro de animación. Se vuelve a pedir solo mientras haya algo para mover. */
-function animar(ahora) {
+function animar() {
   cuadro = 0;
+  // Usamos siempre el mismo reloj (performance.now), igual que en seguir(): hay navegadores
+  // que le pasan otra hora a requestAnimationFrame, y mezclar dos relojes rompe la cuenta.
+  const ahora = performance.now();
   // Tiempo desde el cuadro anterior, con tope: si la pestaña estuvo dormida no pega un salto.
   const dt = Math.min((ahora - ultimo) / 1000, 0.05);
   ultimo = ahora;
@@ -530,12 +572,12 @@ function actualizarBotones() {
   zonaColores.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === color)));
 }
 
-function cargarForma(nueva, desde = 0) {
+function cargarForma(nueva) {
   forma = nueva;
   capas = cortar(forma);
   giro = forma.giro;
   // Con "reducir movimiento" la pieza aparece terminada, sin animación.
-  progreso = pocoMovimiento.matches ? capas.length : desde * capas.length;
+  progreso = pocoMovimiento.matches ? capas.length : 0;
   copiasListas = false;
   vueltaFinal = 0;
   hilitos = [];
@@ -646,7 +688,6 @@ export function iniciarImpresora() {
   }).observe(canvas);
 
   medir();
-  // Arranca con la pieza empezada, para que haya algo que ver desde el primer segundo.
-  const inicial = FORMAS.find((f) => f.filamento === filamentoActual()) ?? FORMAS[0];
-  cargarForma(inicial, 0.45);
+  // La página siempre arranca con el codo, desde la primera capa.
+  cargarForma(FORMAS.find((f) => f.id === "codo-esquinero"));
 }
