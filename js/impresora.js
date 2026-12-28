@@ -31,6 +31,7 @@ const PARANTE = 64;              // distancia del centro a cada parante
 const ALTO_MARCO = 126;
 // El rollo cuelga por delante del travesaño, así el filamento baja libre hasta el cabezal.
 const ROLLO = { y: -2, z: ALTO_MARCO + 27, tapa: 18, bobina: 14.8 };
+const GUIA = { x: 21, y: -4, abajo: ALTO_MARCO + 3, arriba: ALTO_MARCO + 9 };
 
 // --- Materiales. El marco sale del CSS porque cambia con el tema. ---
 const NEGRO = aRGB("#3f444e");
@@ -328,7 +329,7 @@ function dibujarTapaRollo(ctx, color) {
   // Ventanas: por ahí se ve el filamento, y muestran que el rollo gira.
   const y = ROLLO.y + 7 * (camara.c > 0 ? 1 : -1);
   for (let i = 0; i < 5; i++) {
-    const a = vueltaRollo + (i * Math.PI * 2) / 5;
+    const a = -vueltaRollo + (i * Math.PI * 2) / 5;   // gira como se desenrolla
     ctx.fillStyle = tono(color, 1);
     circuloParado(ctx, Math.cos(a) * ROLLO.tapa * 0.6, y, ROLLO.z + Math.sin(a) * ROLLO.tapa * 0.6, ROLLO.tapa * 0.2);
     ctx.fill();
@@ -336,35 +337,55 @@ function dibujarTapaRollo(ctx, color) {
   disco(ctx, 1, ROLLO.tapa * 0.24, tono(CHAPA, 1));
 }
 
-/**
- * El filamento, del rollo al cabezal.
- * Se despega de la bobina por la tangente, como un hilo de un carretel: por eso el
- * punto de salida se corre solo cuando el cabezal se mueve.
- */
-function dibujarFilamento(ctx, x, z, color) {
-  const r = ROLLO.bobina;
-  const llegada = [x, 0, z + 37];
-  const dx = llegada[0], dz = llegada[2] - ROLLO.z;
-  const lejos = Math.hypot(dx, dz);
-  const a = Math.atan2(dz, dx) - Math.acos(Math.min(1, r / lejos));
-  const salida = [Math.cos(a) * r, ROLLO.y, ROLLO.z + Math.sin(a) * r];
-  // Sale en la dirección en que gira la bobina y entra derechito, desde arriba, al cabezal.
-  const tira = lejos * 0.4;
-  const c1 = [salida[0] - Math.sin(a) * tira, ROLLO.y, salida[2] + Math.cos(a) * tira];
-  const c2 = [x, 0, llegada[2] + tira];
-  const curva = () => {
+/** Un pedazo de filamento: una curva entre dos puntos, tirante según c1 y c2. */
+function dibujarHilo(ctx, color, desde, c1, c2, hasta) {
+  const e = camara.escala;
+  const pasada = (grosor, claridad) => {
+    ctx.lineWidth = grosor * e;
+    ctx.strokeStyle = tono(color, claridad);
     ctx.beginPath();
-    ctx.moveTo(...camara(...salida));
-    ctx.bezierCurveTo(...camara(...c1), ...camara(...c2), ...camara(...llegada));
+    ctx.moveTo(...camara(...desde));
+    ctx.bezierCurveTo(...camara(...c1), ...camara(...c2), ...camara(...hasta));
     ctx.stroke();
   };
-  // Dos pasadas: un borde oscuro y el color, para que se vea redondo.
-  ctx.lineWidth = 2.1 * camara.escala;
-  ctx.strokeStyle = tono(color, 0.72);
-  curva();
-  ctx.lineWidth = 1.3 * camara.escala;
-  ctx.strokeStyle = tono(color, 1.12);
-  curva();
+  // Un borde oscuro y el color encima, para que se vea redondo.
+  pasada(2.3, 0.7);
+  pasada(1.4, 1.12);
+  // Brillitos que bajan a la misma velocidad que gira la bobina: se nota que el cabezal tira.
+  ctx.save();
+  ctx.setLineDash([3 * e, 8 * e]);
+  ctx.lineDashOffset = -vueltaRollo * ROLLO.bobina * e;
+  pasada(0.7, 1.5);
+  ctx.restore();
+}
+
+/**
+ * El filamento, del rollo al cabezal.
+ *   1. Se despega de la bobina por la tangente, como un hilo de un carretel. Sale por
+ *      la derecha, que es el lado donde se ve el filamento enrollado.
+ *   2. Pasa por una guía fija en el travesaño, como en las impresoras de verdad: así
+ *      sale siempre del mismo lugar, aunque el cabezal se vaya a la otra punta.
+ *   3. De la guía baja con una curva suave y entra derechito al cabezal.
+ */
+function dibujarFilamento(ctx, x, z, color) {
+  const { x: gx, y: gy, abajo, arriba } = GUIA;
+  const llegada = [x, 0, z + 37];
+  // Cuanto más cerca está el cabezal del travesaño, más tirante queda el filamento.
+  const caida = abajo - llegada[2];
+  const tira = Math.min(Math.hypot(x - gx, caida) * 0.42, Math.max(4, caida * 0.6));
+  dibujarHilo(ctx, color, [gx, gy, abajo], [gx, gy, abajo - tira], [x, 0, llegada[2] + tira], llegada);
+
+  dibujarCaja(ctx, [gx - 4, -10, abajo], [gx + 4, gy + 4, arriba], NEGRO, camara);
+  dibujarCaja(ctx, [gx - 2, gy - 2, arriba], [gx + 2, gy + 2, arriba + 2], aRGB(PAPEL), camara);
+
+  // El punto de la bobina desde donde una recta llega justo a la guía sin cortarla.
+  const r = ROLLO.bobina;
+  const entrada = [gx, gy, arriba + 2];
+  const dz = entrada[2] - ROLLO.z;
+  const a = Math.atan2(dz, gx) + Math.acos(r / Math.hypot(gx, dz));
+  const salida = [Math.cos(a) * r, ROLLO.y, ROLLO.z + Math.sin(a) * r];
+  const medio = salida.map((v, k) => (v + entrada[k]) / 2);
+  dibujarHilo(ctx, color, salida, medio, medio, entrada);
 }
 
 function dibujar() {
